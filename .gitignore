@@ -5,3 +5,4 @@ _gate_local.txt
 .env.*
 *.pem
 .DS_Store
+avatars-src/
