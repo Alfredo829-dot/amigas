@@ -1,0 +1,7 @@
+shots/
+tools/
+_gate_local.txt
+.env
+.env.*
+*.pem
+.DS_Store

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1f2c34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Las de siempre: un grupo de chat +18 con cinco amigas adultas de toda la vida.">
+<title>Las de siempre</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<section id="gateAge" class="gate" hidden>
+  <div class="gate-card">
+    <span class="badge18">+18</span>
+    <div class="dots" id="dotsAge"></div>
+    <h1>Las de siempre</h1>
+    <p>Un grupo de chat con cinco amigas adultas. Este sitio es solo para mayores de 18 años.</p>
+    <label class="check"><input type="checkbox" id="chk18"> Confirmo que soy mayor de 18 años y quiero entrar a un espacio +18.</label>
+    <button type="button" class="btn" id="btn18" disabled>Entrar</button>
+  </div>
+</section>
+
+<section id="gatePass" class="gate" hidden>
+  <div class="gate-card">
+    <span class="badge18">+18</span>
+    <h1>Escribe la clave</h1>
+    <p>Es la contraseña del grupo. Con ella se activan las IAs en este teléfono.</p>
+    <input class="field" id="inPass" type="password" autocomplete="current-password" enterkeyhint="go" autocapitalize="off" spellcheck="false" placeholder="Contraseña">
+    <p class="err" id="passErr"></p>
+    <label class="check"><input type="checkbox" id="chkRecordar" checked> Recordar en este teléfono</label>
+    <button type="button" class="btn" id="btnPass">Desbloquear</button>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <header>
+    <button type="button" class="icono back hidden" id="btnBack" aria-label="Volver al grupo">‹</button>
+    <div class="avatares" id="headerAvas"></div>
+    <div class="titulo">
+      <strong id="headerTitulo">Las de siempre</strong>
+      <span id="headerSub">5 amigas · +18</span>
+    </div>
+    <button type="button" class="icono" id="btnAuto" aria-label="Que platiquen solas" title="Que platiquen solas">☾</button>
+    <button type="button" class="icono" id="btnAjustes" aria-label="Ajustes">⚙</button>
+  </header>
+  <div id="autoBar" class="hidden">
+    <button type="button" class="icono" id="btnAutoPausa" aria-label="Pausar">❚❚</button>
+    <span>Platican solas</span>
+    <select id="autoVel" aria-label="Velocidad">
+      <option value="lento">Lento</option>
+      <option value="normal" selected>Normal</option>
+      <option value="rapido">Rápido</option>
+    </select>
+    <span class="resta" id="autoResta"></span>
+  </div>
+  <div id="chips" aria-label="Amigas"></div>
+  <div id="thread" aria-live="polite"></div>
+  <div id="menciones" class="hidden"></div>
+  <form id="composer" autocomplete="off">
+    <textarea id="cajaIn" rows="1" placeholder="Mensaje" enterkeyhint="send" aria-label="Mensaje"></textarea>
+    <button type="submit" id="btnSend" aria-label="Enviar">➤</button>
+  </form>
+</div>
+
+<section id="ajustes" class="panel hidden">
+  <header>
+    <button type="button" class="icono back" id="btnCerrarAj" aria-label="Cerrar">‹</button>
+    <h2>Ajustes</h2>
+  </header>
+  <div class="bloque">
+    <h3>APIs (gratis, en este teléfono)</h3>
+    <p class="hint">Las llaves del sitio se activan con tu contraseña y se quedan solo aquí. Si pegas otras, esas tienen prioridad.</p>
+    <p id="keysEstado" class="estado-ok"></p>
+    <label class="fila">Proveedor preferido
+      <select id="ajProv">
+        <option value="groq">Groq (principal)</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="gemini">Gemini</option>
+        <option value="pollinations">Pollinations (sin clave)</option>
+      </select>
+    </label>
+    <label class="fila">Modelo (vacío = el recomendado)
+      <input id="ajModelo" placeholder="qwen/qwen3.8-27b">
+    </label>
+    <label class="fila">Clave Groq
+      <input id="ajGroq" type="password" autocomplete="off" placeholder="pre-cargada o pégala aquí">
+    </label>
+    <label class="fila">Clave OpenRouter (opcional)
+      <input id="ajOpenrouter" type="password" autocomplete="off" placeholder="opcional">
+    </label>
+    <label class="fila">Clave Gemini
+      <input id="ajGemini" type="password" autocomplete="off" placeholder="pre-cargada o pégala aquí">
+    </label>
+    <button type="button" class="btn" id="ajGuardarKeys" style="margin-top:12px">Guardar claves</button>
+    <button type="button" class="btn ghost" id="ajRestaurar" style="margin-top:8px">Restaurar llaves del sitio</button>
+    <p class="err" id="ajKeysMsg"></p>
+  </div>
+  <div class="bloque">
+    <h3>Voz</h3>
+    <label class="toggle"><input type="checkbox" id="ajVoz"> Leer las respuestas con voz neural (Piper, español). La primera vez descarga la voz. No usa la voz del sistema.</label>
+    <p class="hint" id="vozEstado"></p>
+  </div>
+  <div class="bloque">
+    <h3>Tu nombre en el grupo</h3>
+    <label class="fila">Cómo te dicen
+      <input id="ajNombre" value="Alfredo" maxlength="24">
+    </label>
+  </div>
+  <div class="bloque">
+    <h3>Las 5 amigas</h3>
+    <p class="hint">Puedes editar nombre, edad (mínimo 21), vibe y forma de hablar. Siempre son adultas.</p>
+    <div id="ajPerfiles"></div>
+    <button type="button" class="btn ghost" id="ajResetChars" style="margin-top:8px">Volver a las de fábrica</button>
+  </div>
+  <div class="bloque">
+    <h3>Historial de este teléfono</h3>
+    <p class="hint">Se guarda solo aquí, no en la nube.</p>
+    <button type="button" class="btn ghost" id="ajExportar">Exportar chat</button>
+    <button type="button" class="btn danger" id="ajBorrar" style="margin-top:8px">Borrar historial</button>
+    <button type="button" class="btn ghost" id="ajSalir" style="margin-top:8px">Cerrar sesión en este teléfono</button>
+  </div>
+</section>
+
+<script src="js/chars.js"></script>
+<script src="js/keys.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/voz.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
