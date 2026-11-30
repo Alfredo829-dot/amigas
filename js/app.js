@@ -87,6 +87,11 @@
     const mentioned = parseMentions(texto);
     if (mentioned.includes("todas")) return state.chars.map((c) => c.id);
     if (mentioned.length) return mentioned.filter((id) => charById(id));
+    if ((localStorage.getItem("amigas_responden") || "todas") === "todas") {
+      const ids = state.chars.map((c) => c.id);
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      return ids;
+    }
     const t = normalizarId(texto);
     const scored = state.chars.map((c, i) => {
       let s = 0;
@@ -362,7 +367,7 @@
         renderThread();
         const transcript = transcripcion(histBase, 16) || "(vacío)";
         const userMsg = esGrupo
-          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio.")
+          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas.")
           : t;
         const historial = esGrupo
           ? [{ role: "user", content: userMsg }]
@@ -476,6 +481,7 @@
     $("ajProv").value = AI.proveedor();
     $("ajModelo").value = AI.modelo();
     $("ajNombre").value = nombreUser();
+    $("ajResponden").value = localStorage.getItem("amigas_responden") || "todas";
     $("ajVoz").checked = VOZ.enabled();
     $("ajGroq").value = "";
     $("ajOpenrouter").value = "";
@@ -729,6 +735,7 @@
     });
     $("ajProv").addEventListener("change", () => localStorage.setItem(LS.provider, $("ajProv").value));
     $("ajModelo").addEventListener("change", () => localStorage.setItem(LS.model, $("ajModelo").value.trim()));
+    $("ajResponden").addEventListener("change", () => localStorage.setItem("amigas_responden", $("ajResponden").value));
     $("ajNombre").addEventListener("change", () => localStorage.setItem(LS.nombre, $("ajNombre").value.trim() || "Alfredo"));
     $("ajVoz").addEventListener("change", () => {
       VOZ.setEnabled($("ajVoz").checked);
