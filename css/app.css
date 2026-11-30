@@ -111,3 +111,11 @@ label.fila input, label.fila select, label.fila textarea { width: 100%; margin-t
   body { background: #070b0e; }
   #app, .panel { border-left: 1px solid var(--line); border-right: 1px solid var(--line); min-height: 100dvh; }
 }
+
+.mav { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; cursor: pointer; }
+.avatares img, .chip img { object-fit: cover; }
+#visorAv { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.88); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+#visorAv img { width: min(92vw, 520px); aspect-ratio: 1; object-fit: cover; border-radius: 18px; }
+#visorAv p { color: #e9edef; margin-top: 12px; }
+.av-fila { display: flex; gap: 8px; align-items: flex-end; }
+.av-fila .btn { width: auto; padding: 10px 12px; }

@@ -89,7 +89,7 @@ const AI = {
           body: JSON.stringify({
             system_instruction: { parts: [{ text: sistema }] },
             contents: historial.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 1.0, maxOutputTokens: 400, thinkingConfig: /flash-lite/i.test(modelo) && !/2\.5/.test(modelo) ? { thinkingLevel: "minimal" } : undefined }
+            generationConfig: { temperature: 1.0, maxOutputTokens: 160, thinkingConfig: /flash-lite/i.test(modelo) && !/2\.5/.test(modelo) ? { thinkingLevel: "minimal" } : undefined }
           })
         },
         nombre: prov.nombre,
@@ -102,16 +102,16 @@ const AI = {
       temperature: 1.0
     };
     if (p.provider === "pollinations") {
-      body.max_tokens = 400;
+      body.max_tokens = 160;
       return { url: prov.url, init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, nombre: prov.nombre, modelo };
     }
     const headers = { "Content-Type": "application/json", Authorization: "Bearer " + p.apiKey };
     if (p.provider === "openrouter") {
-      body.max_tokens = 400;
+      body.max_tokens = 160;
       headers["X-Title"] = "Las de siempre";
       headers["HTTP-Referer"] = (typeof location !== "undefined" && location.origin) || "https://alfredo829-dot.github.io";
     } else {
-      body.max_completion_tokens = 500;
+      body.max_completion_tokens = 160;
       if (/qwen/i.test(modelo)) body.reasoning_effort = "none";
     }
     return { url: prov.url, init: { method: "POST", headers, body: JSON.stringify(body) }, nombre: prov.nombre, modelo };

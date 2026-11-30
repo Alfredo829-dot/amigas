@@ -175,6 +175,15 @@
     if (VOZ.enabled() && ch) VOZ.speak(partes.join(" "), ch.vozRate);
   }
 
+  function verAvatar(ch) {
+    let v = document.getElementById("visorAv");
+    if (!v) { v = document.createElement("div"); v.id = "visorAv"; v.onclick = () => v.remove(); }
+    v.innerHTML = "";
+    const im = document.createElement("img"); im.src = avatarGrande(ch); im.alt = ch.nombre;
+    const cap = document.createElement("p"); cap.textContent = ch.nombre + " · " + ch.edad + " · " + ch.vibe;
+    v.appendChild(im); v.appendChild(cap); document.body.appendChild(v);
+  }
+
   function hora(ts) {
     const d = new Date(ts || Date.now());
     return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
@@ -202,6 +211,10 @@
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.style.color = ch.color;
+    const mav = document.createElement("img");
+    mav.className = "mav"; mav.alt = ""; mav.src = avatarDataURL(ch, 48);
+    mav.onclick = () => verAvatar(ch);
+    meta.appendChild(mav);
     const nom = document.createElement("span");
     nom.textContent = ch.nombre;
     const time = document.createElement("time");
@@ -253,6 +266,7 @@
       img.className = "avatar-img";
       img.alt = c.nombre;
       img.src = avatarDataURL(c, 64);
+      img.onclick = (e) => { e.stopPropagation(); verAvatar(c); };
       av.appendChild(img);
     });
     if (state.sala === "group") {
@@ -484,8 +498,31 @@
       const img = document.createElement("img");
       img.src = avatarDataURL(c, 40);
       img.width = 28; img.height = 28; img.style.borderRadius = "50%";
+      img.style.objectFit = "cover";
       h.appendChild(img);
       h.appendChild(document.createTextNode(c.nombre + " · " + c.edad));
+      const fila = document.createElement("div"); fila.className = "av-fila";
+      const up = document.createElement("input"); up.type = "file"; up.accept = "image/*";
+      up.onchange = () => {
+        const f = up.files && up.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          const im = new Image();
+          im.onload = () => {
+            const s = Math.min(im.width, im.height), cv = document.createElement("canvas");
+            cv.width = cv.height = 512;
+            cv.getContext("2d").drawImage(im, (im.width - s) / 2, Math.max(0, (im.height - s) * 0.15), s, s, 0, 0, 512, 512);
+            try { localStorage.setItem("amigas_av_" + c.id, cv.toDataURL("image/webp", 0.82)); } catch (e) { alert("La imagen es muy pesada"); return; }
+            pintarPerfiles(); pintarHeader(); pintarChips(); renderThread();
+          };
+          im.src = r.result;
+        };
+        r.readAsDataURL(f);
+      };
+      const quitar = document.createElement("button"); quitar.type = "button"; quitar.className = "btn ghost"; quitar.textContent = "Foto original";
+      quitar.onclick = () => { localStorage.removeItem("amigas_av_" + c.id); pintarPerfiles(); pintarHeader(); pintarChips(); renderThread(); };
+      const lab = document.createElement("label"); lab.className = "fila"; lab.textContent = "Cambiar foto"; lab.appendChild(up);
+      fila.appendChild(lab); fila.appendChild(quitar); d.appendChild(fila);
       const campos = [
         ["nombre", "Nombre", c.nombre, "text"],
         ["edad", "Edad (mínimo 21)", c.edad, "number"],
@@ -593,7 +630,8 @@
     entrarApp();
   }
 
-  function entrarApp() {
+  async function entrarApp() {
+    await precargarAvatares(CHARS_FABRICA.map((c) => c.id));
     cargarChars();
     cargarHist();
     mostrar("app");

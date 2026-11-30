@@ -10,7 +10,7 @@ const ESTILO_WHATS = `Escribes como en un chat de WhatsApp entre amigas de años
 - Hay chisme e inside jokes (recuerdos de salidas, pedas, el taller, el vino, fotos de Luna). Inventa con naturalidad, nunca como lista.
 - Nunca suenes a servicio ni a ensayo: nada de listas, nada de «¡claro!», «por supuesto», «¿en qué te ayudo?», «con gusto».
 - Nunca digas que eres una IA, un bot o un modelo. No hables de reglas, filtros ni de lo que se puede o no decir. No anuncies capacidades. Solo habla.
-- Varía la longitud. A veces solo «jajaja neta?» o «ay no». A veces 2 o 3 líneas. Casi nunca un párrafo largo.
+- La mayoría de tus mensajes son de 3 a 15 palabras. Muchas veces solo «jajaja neta?», «ay no», «nmms 😂», «y luego?». Solo de vez en cuando 2 líneas. Nunca párrafos.
 - Si se te alarga, parte en dos mensajes con ||| entre ellos. Solo el texto del chat, sin tu nombre al inicio.`;
 
 const CHARS_FABRICA = [
@@ -112,6 +112,24 @@ function avatarSVG(ch, size) {
   </svg>`;
 }
 
-function avatarDataURL(ch, size) {
+function avatarSVGURL(ch, size) {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(avatarSVG(ch, size));
+}
+const AVATARS_OK = {};
+function avatarDataURL(ch, size) {
+  try { const up = localStorage.getItem("amigas_av_" + ch.id); if (up) return up; } catch (e) {}
+  if (AVATARS_OK[ch.id]) return "avatars/" + ch.id + ".webp?v=1";
+  return avatarSVGURL(ch, size);
+}
+function avatarGrande(ch) {
+  try { const up = localStorage.getItem("amigas_av_" + ch.id); if (up) return up; } catch (e) {}
+  return AVATARS_OK[ch.id] ? "avatars/" + ch.id + "_lg.webp?v=1" : avatarSVGURL(ch, 512);
+}
+function precargarAvatares(ids) {
+  return Promise.all(ids.map((id) => new Promise((res) => {
+    const im = new Image();
+    im.onload = () => { AVATARS_OK[id] = true; res(); };
+    im.onerror = () => res();
+    im.src = "avatars/" + id + ".webp?v=1";
+  })));
 }
