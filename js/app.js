@@ -125,7 +125,7 @@
   function limpiarMeta(texto) {
     const mala = /\b(sin restricciones|sin filtros|sin censura|no tengo (filtros|restricciones|limites|límites)|puedo decir (cualquier|lo que sea)|como (una )?ia\b|soy (una )?(ia|inteligencia|modelo|bot|asistente)|estoy programad[ao]|mis (reglas|filtros|instrucciones)|en cuanto a (mis )?(reglas|restricciones|filtros)|no tengo prohibiciones)\b/i;
     return String(texto || "").split("|||").map((x) => {
-      let s = x.replace(/^\s*[\wÁÉÍÓÚáéíóúüÜñÑ]{2,16}\s*:\s*/u, "").trim();
+      let s = x.replace(/\*\*|__/g, "").replace(/^\s*[\wÁÉÍÓÚáéíóúüÜñÑ]{2,16}\s*:\s*/u, "").trim();
       const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p));
       return (trozos.length ? trozos.join(" ") : (mala.test(s) ? "" : s)).trim();
     }).filter(Boolean).join("|||").trim();
