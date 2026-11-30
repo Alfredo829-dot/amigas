@@ -114,6 +114,23 @@
     }).join("\n");
   }
 
+  function leerScore() { try { return JSON.parse(localStorage.getItem("amigas_score") || "{}") || {}; } catch (e) { return {}; } }
+  function lider() {
+    const s = leerScore(); let best = null;
+    state.chars.forEach((c) => { if ((s[c.id] || 0) > 0 && (!best || s[c.id] > s[best.id])) best = c; });
+    return best;
+  }
+  function sumarScore(texto) {
+    const s = leerScore(); const t = normalizarId(texto);
+    const men = parseMentions(texto).filter((x) => x !== "todas");
+    state.chars.forEach((c) => {
+      if (men.includes(c.id)) s[c.id] = (s[c.id] || 0) + 2;
+      else if (t.includes(normalizarId(c.nombre))) s[c.id] = (s[c.id] || 0) + 1;
+    });
+    if (!men.length) { const last = msgs().filter((x) => x.rol !== "alfredo" && x.rol !== "sys" && !x.typing && !x.error).slice(-1)[0]; if (last && !state.chars.some((c) => t.includes(normalizarId(c.nombre)))) s[last.rol] = (s[last.rol] || 0) + 1; }
+    localStorage.setItem("amigas_score", JSON.stringify(s));
+  }
+
   function sistemaDe(ch, esGrupo) {
     const otras = state.chars.filter((c) => c.id !== ch.id).map((c) => c.nombre + " (" + c.edad + ", " + c.vibe + ")").join(", ");
     const yo = nombreUser();
@@ -123,6 +140,7 @@
         ? ("En el grupo también están " + otras + ". Reacciona a ellas, no hables por ellas.\n")
         : ("Estás en un chat 1 a 1 con " + yo + ", como cuando se escriben a solas.\n")) +
       yo + " es tu amigo de años. Confianza de toda la vida, de tú, sin formalismos.\n" +
+      (esGrupo && lider() ? ("Ahorita la que va ganando como su mejor amiga del día es " + lider().nombre + (lider().id === ch.id ? " (tú, presúmelo)" : " (no se lo dejes fácil)") + ".\n") : "") +
       (typeof ESTILO_WHATS !== "undefined" ? ESTILO_WHATS + "\n" : "") +
       HARD_LINE;
   }
@@ -276,7 +294,8 @@
     });
     if (state.sala === "group") {
       $("headerTitulo").textContent = "Las de siempre";
-      $("headerSub").textContent = "5 amigas · +18";
+      const L = lider();
+      $("headerSub").textContent = L ? ("👑 Mejor amiga del día: " + L.nombre) : "5 amigas · +18";
       $("btnBack").classList.add("hidden");
     } else {
       const ch = charById(state.sala);
@@ -337,7 +356,7 @@
     const k = AI.leerClaves();
     const n = [k.groq, k.gemini, k.openrouter].filter(Boolean).length;
     const via = AI.proveedor();
-    $("headerSub").textContent = (state.sala === "group" ? "5 amigas · +18" : $("headerSub").textContent) + (n ? "" : " · sin clave, usa Pollinations");
+    $("headerSub").textContent = $("headerSub").textContent + (n ? "" : " · sin clave, usa Pollinations");
     if ($("keysEstado")) {
       $("keysEstado").className = n ? "estado-ok" : "estado-no";
       $("keysEstado").textContent = n ? ("Listas: " + ["Groq","OpenRouter","Gemini"].filter((_, i) => [k.groq, k.openrouter, k.gemini][i]).join(", ") + ". Preferido: " + (AI.proveedores[via] || {}).nombre) : "Sin claves guardadas. Puedes usar Pollinations (gratis, más lento) o pegar una clave.";
@@ -352,7 +371,9 @@
     $("btnSend").disabled = true;
     const autoEstaba = state.auto.on && !state.auto.paused;
     if (state.auto.on) pausarAuto(true);
+    if (state.sala === "group") sumarScore(t);
     push({ rol: "alfredo", texto: t, ts: Date.now() });
+    if (state.sala === "group") pintarHeader();
 
     const esGrupo = state.sala === "group";
     const destinos = esGrupo ? pickSpeakers(t) : [state.sala];
