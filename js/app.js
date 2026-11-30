@@ -110,17 +110,68 @@
   }
 
   function sistemaDe(ch, esGrupo) {
-    const otras = state.chars.filter((c) => c.id !== ch.id).map((c) => c.nombre + " (" + c.edad + ", " + c.vibe + ")").join("; ");
+    const otras = state.chars.filter((c) => c.id !== ch.id).map((c) => c.nombre + " (" + c.edad + ", " + c.vibe + ")").join(", ");
     const yo = nombreUser();
     return (ch.bio || "") + "\n" +
-      "Tienes " + ch.edad + " años. Eres adulta. Tu vibe: " + ch.vibe + ".\n" +
-      "Hablas así: " + ch.estilo + "\n" +
-      (esGrupo ? ("Las otras amigas del grupo, también adultas de 21+: " + otras + ".\n") : ("Estás en un chat 1 a 1 con " + yo + ".\n")) +
-      yo + " es tu amigo de años, de confianza de toda la vida. Trátalo de tú, con esa confianza, sin formalismos.\n" +
-      HARD_LINE + "\n" +
-      "Responde SOLO como " + ch.nombre + ", en 1 a 4 frases, español mexicano informal. No pongas tu nombre al inicio. No hables en nombre de las demás. " +
-      (esGrupo ? "Puedes responderles, mencionarlas o seguirles la corriente. " : "") +
-      "No digas que eres una IA ni un modelo. No te censures entre adultos.";
+      "Tienes " + ch.edad + " años. Tu vibe: " + ch.vibe + ". " + (ch.estilo || "") + "\n" +
+      (esGrupo
+        ? ("En el grupo también están " + otras + ". Reacciona a ellas, no hables por ellas.\n")
+        : ("Estás en un chat 1 a 1 con " + yo + ", como cuando se escriben a solas.\n")) +
+      yo + " es tu amigo de años. Confianza de toda la vida, de tú, sin formalismos.\n" +
+      (typeof ESTILO_WHATS !== "undefined" ? ESTILO_WHATS + "\n" : "") +
+      HARD_LINE;
+  }
+
+  function limpiarMeta(texto) {
+    const mala = /\b(sin restricciones|sin filtros|sin censura|no tengo (filtros|restricciones|limites|límites)|puedo decir (cualquier|lo que sea)|como (una )?ia\b|soy (una )?(ia|inteligencia|modelo|bot|asistente)|estoy programad[ao]|mis (reglas|filtros|instrucciones)|en cuanto a (mis )?(reglas|restricciones|filtros)|no tengo prohibiciones)\b/i;
+    return String(texto || "").split("|||").map((x) => {
+      let s = x.replace(/^\s*[\wÁÉÍÓÚáéíóúüÜñÑ]{2,16}\s*:\s*/u, "").trim();
+      const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p));
+      return (trozos.length ? trozos.join(" ") : (mala.test(s) ? "" : s)).trim();
+    }).filter(Boolean).join("|||").trim();
+  }
+
+  function partirBurbujas(texto) {
+    const t = String(texto || "").trim();
+    if (!t) return [];
+    if (t.includes("|||")) {
+      return t.split("|||").map((s) => s.trim()).filter(Boolean).slice(0, 2);
+    }
+    const paras = t.split(/\n\n+/).map((s) => s.trim()).filter(Boolean);
+    if (paras.length >= 2) return paras.slice(0, 2);
+    if (t.length < 180) return [t];
+    const corte = t.slice(0, Math.floor(t.length * 0.58));
+    let i = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("? "), corte.lastIndexOf("! "), corte.lastIndexOf("… "));
+    if (i < 40) i = corte.lastIndexOf(", ");
+    if (i < 40) return [t];
+    const a = t.slice(0, i + 1).trim();
+    const b = t.slice(i + 1).trim();
+    if (!b || b.length < 8) return [t];
+    return [a, b];
+  }
+
+  function esperar(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
+  async function publicarRespuesta(id, texto, histBase, via) {
+    const ch = charById(id);
+    const partes = partirBurbujas(limpiarMeta(texto));
+    if (!partes.length) return;
+    for (let i = 0; i < partes.length; i++) {
+      if (i > 0) {
+        const tip = { rol: id, texto: "", typing: true, ts: Date.now() };
+        msgs().push(tip);
+        renderThread();
+        await esperar(420 + Math.floor(Math.random() * 480));
+        const idx = msgs().indexOf(tip);
+        if (idx >= 0) msgs().splice(idx, 1);
+      }
+      const item = { rol: id, texto: partes[i], ts: Date.now(), via: via };
+      push(item);
+      if (histBase) histBase.push(item);
+    }
+    if (VOZ.enabled() && ch) VOZ.speak(partes.join(" "), ch.vozRate);
   }
 
   function hora(ts) {
@@ -296,7 +347,7 @@
         renderThread();
         const transcript = transcripcion(histBase, 16) || "(vacío)";
         const userMsg = esGrupo
-          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nResponde solo como " + ch.nombre + ".")
+          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio.")
           : t;
         const historial = esGrupo
           ? [{ role: "user", content: userMsg }]
@@ -305,10 +356,7 @@
           const out = await AI.chat(sistemaDe(ch, esGrupo), historial);
           const idx = msgs().indexOf(tip);
           if (idx >= 0) msgs().splice(idx, 1);
-          const item = { rol: id, texto: out.texto, ts: Date.now(), via: out.via };
-          push(item);
-          histBase.push(item);
-          if (VOZ.enabled()) VOZ.speak(out.texto, ch.vozRate);
+          await publicarRespuesta(id, out.texto, histBase, out.via);
         } catch (e) {
           const idx = msgs().indexOf(tip);
           if (idx >= 0) msgs().splice(idx, 1);
@@ -341,14 +389,12 @@
     msgs().push(tip);
     renderThread();
     const transcript = transcripcion(msgs(), 16) || "(aún no hay plática)";
-    const userMsg = "Historial del grupo:\n" + transcript + "\n\n" + nombreUser() + " está en el grupo leyendo, pero no acaba de escribir. Sigue la plática entre ustedes, como amigas de años. Habla solo como " + ch.nombre + ". Si el historial está vacío, empieza tú una charla casual de adultas (planes, un chisme ligero, el día). No lo saludes de la nada a menos que encaje.";
+    const userMsg = "Historial del grupo:\n" + transcript + "\n\n" + nombreUser() + " está en el grupo leyendo, todavía no escribe. Sigue la plática entre ustedes, como en el grupo de siempre. Escribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto. Si no hay historial, tira un comentario casual (planes, un chisme, el día), sin saludar de la nada.";
     try {
       const out = await AI.chat(sistemaDe(ch, true), [{ role: "user", content: userMsg }]);
       const idx = msgs().indexOf(tip);
       if (idx >= 0) msgs().splice(idx, 1);
-      const item = { rol: id, texto: out.texto, ts: Date.now(), via: out.via, auto: true };
-      push(item);
-      if (VOZ.enabled()) VOZ.speak(out.texto, ch.vozRate);
+      await publicarRespuesta(id, out.texto, null, out.via);
     } catch (e) {
       const idx = msgs().indexOf(tip);
       if (idx >= 0) msgs().splice(idx, 1);

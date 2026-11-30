@@ -89,7 +89,7 @@ const AI = {
           body: JSON.stringify({
             system_instruction: { parts: [{ text: sistema }] },
             contents: historial.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 0.9, maxOutputTokens: 400, thinkingConfig: /flash-lite/i.test(modelo) && !/2\.5/.test(modelo) ? { thinkingLevel: "minimal" } : undefined }
+            generationConfig: { temperature: 1.0, maxOutputTokens: 400, thinkingConfig: /flash-lite/i.test(modelo) && !/2\.5/.test(modelo) ? { thinkingLevel: "minimal" } : undefined }
           })
         },
         nombre: prov.nombre,
@@ -99,7 +99,7 @@ const AI = {
     const body = {
       model: modelo,
       messages: [{ role: "system", content: sistema }].concat(historial),
-      temperature: 0.9
+      temperature: 1.0
     };
     if (p.provider === "pollinations") {
       body.max_tokens = 400;
