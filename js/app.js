@@ -132,10 +132,11 @@
   }
 
   function partirBurbujas(texto) {
-    const t = String(texto || "").trim();
+    let t = String(texto || "").trim();
     if (!t) return [];
+    t = t.replace(/\s*\|\|\|\s*/g, "|||").replace(/\s*\|\|\s*/g, "|||").replace(/\s+\|\s+/g, "|||");
     if (t.includes("|||")) {
-      return t.split("|||").map((s) => s.trim()).filter(Boolean).slice(0, 2);
+      return t.split("|||").map((s) => s.replace(/^\|\s*|,?\s*\|$/g, "").trim()).filter(Boolean).slice(0, 2);
     }
     const paras = t.split(/\n\n+/).map((s) => s.trim()).filter(Boolean);
     if (paras.length >= 2) return paras.slice(0, 2);
