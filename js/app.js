@@ -140,7 +140,6 @@
         ? ("En el grupo también están " + otras + ". Reacciona a ellas, no hables por ellas.\n")
         : ("Estás en un chat 1 a 1 con " + yo + ", como cuando se escriben a solas.\n")) +
       yo + " es tu amigo de años. Confianza de toda la vida, de tú, sin formalismos.\n" +
-      (esGrupo && lider() ? ("Ahorita la que va ganando como su mejor amiga del día es " + lider().nombre + (lider().id === ch.id ? " (tú, presúmelo)" : " (no se lo dejes fácil)") + ".\n") : "") +
       (typeof ESTILO_WHATS !== "undefined" ? ESTILO_WHATS + "\n" : "") +
       (esGrupo && typeof GRUPO_EJEMPLOS !== "undefined" ? GRUPO_EJEMPLOS + "\n" : "") +
       HARD_LINE;
@@ -295,8 +294,7 @@
     });
     if (state.sala === "group") {
       $("headerTitulo").textContent = "Las de siempre";
-      const L = lider();
-      $("headerSub").textContent = L ? ("👑 Mejor amiga del día: " + L.nombre) : "5 amigas · +18";
+      $("headerSub").textContent = "5 amigas · +18";
       $("btnBack").classList.add("hidden");
     } else {
       const ch = charById(state.sala);
@@ -372,7 +370,6 @@
     $("btnSend").disabled = true;
     const autoEstaba = state.auto.on && !state.auto.paused;
     if (state.auto.on) pausarAuto(true);
-    if (state.sala === "group") sumarScore(t);
     push({ rol: "alfredo", texto: t, ts: Date.now() });
     if (state.sala === "group") pintarHeader();
 
