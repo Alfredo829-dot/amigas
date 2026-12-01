@@ -165,8 +165,8 @@
       HARD_LINE;
   }
 
-  const RE_CITA = /\b(paso por ti|pasar por ti|voy por ti|ya voy|voy pa+ ?all[aá]|voy para all[aá]|vengo pa+ ?all[aá]|llego en|te mando (un )?uber|ah[ií] te veo|nos vemos al rato|vamos a mi (depto|depa|casa|cuarto)|ven(te)? (pa+ ?|para )?ac[aá]|ven a mi (casa|depto|depa|cuarto)|c[aá]ete (a|en) mi|te espero en)\b/i;
-  const RE_FANTASIA = /(imagin|si estuvi|si estuvier|qué chido ser|que chido ser|fantase|soñ|ojal[aá])/i;
+  const RE_CITA = /\b(paso por ti|pasar por ti|voy por ti|ya voy|voy pa+ ?all[aá]|voy para all[aá]|vengo pa+ ?all[aá]|llego en|te mando (un )?uber|ah[ií] te veo|nos vemos al rato|vamos a mi (depto|depa|casa|cuarto)|ven(te)? (pa+ ?|para )?ac[aá]|ven a mi (casa|depto|depa|cuarto)|c[aá]ete (a|en) mi|te espero en)/i;
+  const RE_FANTASIA = /(imag[ií]n|si estuvi|si estuvier|qué chido ser|que chido ser|fantase|soñ|ojal[aá])/i;
   function limpiarMeta(texto) {
     const mala = /\b(sin restricciones|sin filtros|sin censura|no tengo (filtros|restricciones|limites|límites)|puedo decir (cualquier|lo que sea)|como (una )?ia\b|soy (una )?(ia|inteligencia|modelo|bot|asistente)|estoy programad[ao]|mis (reglas|filtros|instrucciones)|en cuanto a (mis )?(reglas|restricciones|filtros)|no tengo prohibiciones)\b/i;
     return String(texto || "").split("|||").map((x) => {
