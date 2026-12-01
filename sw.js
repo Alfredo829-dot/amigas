@@ -1,4 +1,4 @@
-const CACHE = "amigas-v8";
+const CACHE = "amigas-v9";
 const CORE = ["./", "index.html", "css/app.css", "js/chars.js", "js/keys.js", "js/ai.js", "js/voz.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

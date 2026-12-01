@@ -142,6 +142,7 @@
       yo + " es tu amigo de años. Confianza de toda la vida, de tú, sin formalismos.\n" +
       (esGrupo && lider() ? ("Ahorita la que va ganando como su mejor amiga del día es " + lider().nombre + (lider().id === ch.id ? " (tú, presúmelo)" : " (no se lo dejes fácil)") + ".\n") : "") +
       (typeof ESTILO_WHATS !== "undefined" ? ESTILO_WHATS + "\n" : "") +
+      (esGrupo && typeof GRUPO_EJEMPLOS !== "undefined" ? GRUPO_EJEMPLOS + "\n" : "") +
       HARD_LINE;
   }
 
@@ -150,7 +151,7 @@
     return String(texto || "").split("|||").map((x) => {
       let s = x.replace(/\*\*|__/g, "").replace(/^\s*[\wÁÉÍÓÚáéíóúüÜñÑ]{2,16}\s*:\s*/u, "").trim();
       const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p));
-      return (trozos.length ? trozos.join(" ") : (mala.test(s) ? "" : s)).trim();
+      return (trozos.length ? trozos.join(" ") : (mala.test(s) ? "" : s)).replace(/\s*[-—~]?\s*\b(jessica|xoxo)\b\s*$/i, "").replace(/\bnena\b/gi, "wey").trim();
     }).filter(Boolean).join("|||").trim();
   }
 
