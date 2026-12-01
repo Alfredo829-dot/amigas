@@ -122,6 +122,15 @@
     <button type="button" class="btn ghost" id="ajResetChars" style="margin-top:8px">Volver a las de fábrica</button>
   </div>
   <div class="bloque">
+    <h3>Recuerdos compartidos</h3>
+    <p class="hint">Lo que las amigas recuerdan de ustedes. Se actualiza solo cada pocos mensajes. Puedes editarlo.</p>
+    <textarea id="ajRecuerdos" class="field" rows="7" style="resize:vertical"></textarea>
+    <button type="button" class="btn ghost" id="ajRecAhora">Actualizar ahora</button>
+    <button type="button" class="btn" id="ajRecGuardar" style="margin-top:8px">Guardar recuerdos</button>
+    <button type="button" class="btn danger" id="ajRecBorrar" style="margin-top:8px">Borrar recuerdos</button>
+    <p class="err" id="ajRecMsg" style="color:var(--ok)"></p>
+  </div>
+  <div class="bloque">
     <h3>Historial de este teléfono</h3>
     <p class="hint">Se guarda solo aquí, no en la nube.</p>
     <button type="button" class="btn ghost" id="ajExportar">Exportar chat</button>

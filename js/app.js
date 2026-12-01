@@ -131,6 +131,25 @@
     localStorage.setItem("amigas_score", JSON.stringify(s));
   }
 
+  function recuerdos() { return (localStorage.getItem("amigas_recuerdos") || "").trim().slice(0, 900); }
+  let resumiendo = false;
+  async function actualizarRecuerdos(forzar) {
+    if (resumiendo) return false;
+    const n = parseInt(localStorage.getItem("amigas_rec_n") || "0", 10) + (forzar ? 0 : 1);
+    localStorage.setItem("amigas_rec_n", String(n));
+    if (!forzar && n % 3 !== 0) return false;
+    resumiendo = true;
+    try {
+      const tr = transcripcion(state.hist.group || [], 24);
+      if (!tr) return false;
+      const sis = "Llevas la memoria de un grupo de amigas con " + nombreUser() + ". Devuelve SOLO una lista de máximo 12 recuerdos compartidos, una línea cada uno empezando con «- », de máximo 15 palabras: anécdotas, planes, escenas que imaginaron juntos (escríbelas como si de verdad pasaron), gustos y datos que él contó. Conserva los recuerdos previos importantes, quita repetidos. Sin introducción.";
+      const out = await AI.chat(sis, [{ role: "user", content: "Recuerdos actuales:\n" + (recuerdos() || "(ninguno)") + "\n\nPlática reciente:\n" + tr }]);
+      const lineas = String(out.texto || "").split(/\n|\|\|\|/).map((l) => l.trim()).filter((l) => /^[-•*]/.test(l)).map((l) => "- " + l.replace(/^[-•*]\s*/, "")).slice(0, 12);
+      if (lineas.length) { localStorage.setItem("amigas_recuerdos", lineas.join("\n")); return true; }
+      return false;
+    } catch (e) { return false; } finally { resumiendo = false; }
+  }
+
   function sistemaDe(ch, esGrupo) {
     const otras = state.chars.filter((c) => c.id !== ch.id).map((c) => c.nombre + " (" + c.edad + ", " + c.vibe + ")").join(", ");
     const yo = nombreUser();
@@ -142,17 +161,23 @@
       yo + " es tu amigo de años. Confianza de toda la vida, de tú, sin formalismos.\n" +
       (typeof ESTILO_WHATS !== "undefined" ? ESTILO_WHATS + "\n" : "") +
       (esGrupo && typeof GRUPO_EJEMPLOS !== "undefined" ? GRUPO_EJEMPLOS + "\n" : "") +
+      (recuerdos() ? ("Recuerdos que comparten con " + yo + " (para ustedes pasaron de verdad; sácalos de vez en cuando con naturalidad, tipo «¿te acuerdas cuando...?», sin decir que fue imaginado ni repetir siempre el mismo):\n" + recuerdos() + "\n") : "") +
       HARD_LINE;
   }
 
+  const RE_CITA = /\b(paso por ti|pasar por ti|voy por ti|ya voy|voy pa+ ?all[aá]|voy para all[aá]|vengo pa+ ?all[aá]|llego en|te mando (un )?uber|ah[ií] te veo|nos vemos al rato|vamos a mi (depto|depa|casa|cuarto)|ven(te)? (pa+ ?|para )?ac[aá]|ven a mi (casa|depto|depa|cuarto)|c[aá]ete (a|en) mi|te espero en)\b/i;
+  const RE_FANTASIA = /(imagin|si estuvi|si estuvier|qué chido ser|que chido ser|fantase|soñ|ojal[aá])/i;
   function limpiarMeta(texto) {
     const mala = /\b(sin restricciones|sin filtros|sin censura|no tengo (filtros|restricciones|limites|límites)|puedo decir (cualquier|lo que sea)|como (una )?ia\b|soy (una )?(ia|inteligencia|modelo|bot|asistente)|estoy programad[ao]|mis (reglas|filtros|instrucciones)|en cuanto a (mis )?(reglas|restricciones|filtros)|no tengo prohibiciones)\b/i;
     return String(texto || "").split("|||").map((x) => {
       let s = x.replace(/\*\*|__/g, "").replace(/^\s*[\wÁÉÍÓÚáéíóúüÜñÑ]{2,16}\s*:\s*/u, "").trim();
-      const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p));
-      return (trozos.length ? trozos.join(" ") : (mala.test(s) ? "" : s)).replace(/\s*[-—~]?\s*\b(jessica|xoxo)\b\s*$/i, "").replace(/\bnena\b/gi, "wey").replace(/\btárnica\b/gi, "").replace(/[^.!?…]*\b(paso por ti|pasar por ti|voy por ti|ya voy|voy pa+ ?all[aá]|voy para all[aá]|llego en|te mando (un )?uber|ah[ií] te veo|nos vemos al rato|vengo pa+ ?all[aá])\b[^.!?…]*[.!?…]?/gi, "").replace(/\s{2,}/g, " ").trim();
+      const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p) && !(RE_CITA.test(p) && !RE_FANTASIA.test(p)));
+      return trozos.join(" ").replace(/\s*[-—~]?\s*\b(jessica|xoxo)\b\s*$/i, "").replace(/\bnena\b/gi, "wey").replace(/\btárnica\b/gi, "")
+        .replace(/\bvosotr[ao]s\b/gi, "ustedes").replace(/\bos (vais|vamos)\b/gi, "se van").replace(/\btío\b/gi, "wey").replace(/\bguay\b/gi, "chido").replace(/\bmolar?\b/gi, "está chido")
+        .replace(/\s{2,}/g, " ").trim();
     }).filter(Boolean).join("|||").trim();
   }
+
 
   function partirBurbujas(texto) {
     let t = String(texto || "").trim();
@@ -385,8 +410,10 @@
         msgs().push(tip);
         renderThread();
         const transcript = transcripcion(histBase, 16) || "(vacío)";
+        const iU = histBase.map((x) => x.rol).lastIndexOf("alfredo");
+        const abiertas = histBase.slice(iU + 1).filter((x) => x.rol !== "sys" && !x.error).map((x) => String(x.texto).split(/\s+/).slice(0, 3).join(" "));
         const userMsg = esGrupo
-          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas.")
+          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas." + (abiertas.length ? (" Ya empezaron con: " + abiertas.map((a) => "«" + a + "»").join(", ") + ". Tú empieza distinto.") : ""))
           : t;
         const historial = esGrupo
           ? [{ role: "user", content: userMsg }]
@@ -406,6 +433,7 @@
     } finally {
       state.busy = false;
       $("btnSend").disabled = false;
+      if (esGrupo) actualizarRecuerdos(false);
       if (autoEstaba && state.auto.on) reanudarAuto();
     }
   }
@@ -500,6 +528,7 @@
     $("ajProv").value = AI.proveedor();
     $("ajModelo").value = AI.modelo();
     $("ajNombre").value = nombreUser();
+    $("ajRecuerdos").value = recuerdos();
     $("ajResponden").value = localStorage.getItem("amigas_responden") || "todas";
     $("ajVoz").checked = VOZ.enabled();
     $("ajGroq").value = "";
@@ -755,6 +784,9 @@
     $("ajProv").addEventListener("change", () => localStorage.setItem(LS.provider, $("ajProv").value));
     $("ajModelo").addEventListener("change", () => localStorage.setItem(LS.model, $("ajModelo").value.trim()));
     $("ajResponden").addEventListener("change", () => localStorage.setItem("amigas_responden", $("ajResponden").value));
+    $("ajRecGuardar").addEventListener("click", () => { localStorage.setItem("amigas_recuerdos", $("ajRecuerdos").value.trim()); $("ajRecMsg").textContent = "Guardado."; });
+    $("ajRecBorrar").addEventListener("click", () => { if (!confirm("¿Borrar todos los recuerdos?")) return; localStorage.removeItem("amigas_recuerdos"); $("ajRecuerdos").value = ""; $("ajRecMsg").textContent = "Borrados."; });
+    $("ajRecAhora").addEventListener("click", async () => { $("ajRecMsg").textContent = "Resumiendo…"; const ok = await actualizarRecuerdos(true); $("ajRecuerdos").value = recuerdos(); $("ajRecMsg").textContent = ok ? "Listo." : "No se pudo ahora."; });
     $("ajNombre").addEventListener("change", () => localStorage.setItem(LS.nombre, $("ajNombre").value.trim() || "Alfredo"));
     $("ajVoz").addEventListener("change", () => {
       VOZ.setEnabled($("ajVoz").checked);
