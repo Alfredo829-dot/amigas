@@ -150,7 +150,7 @@
     return String(texto || "").split("|||").map((x) => {
       let s = x.replace(/\*\*|__/g, "").replace(/^\s*[\wÁÉÍÓÚáéíóúüÜñÑ]{2,16}\s*:\s*/u, "").trim();
       const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p));
-      return (trozos.length ? trozos.join(" ") : (mala.test(s) ? "" : s)).replace(/\s*[-—~]?\s*\b(jessica|xoxo)\b\s*$/i, "").replace(/\bnena\b/gi, "wey").trim();
+      return (trozos.length ? trozos.join(" ") : (mala.test(s) ? "" : s)).replace(/\s*[-—~]?\s*\b(jessica|xoxo)\b\s*$/i, "").replace(/\bnena\b/gi, "wey").replace(/\btárnica\b/gi, "").replace(/[^.!?…]*\b(paso por ti|pasar por ti|voy por ti|ya voy|voy pa+ ?all[aá]|voy para all[aá]|llego en|te mando (un )?uber|ah[ií] te veo|nos vemos al rato|vengo pa+ ?all[aá])\b[^.!?…]*[.!?…]?/gi, "").replace(/\s{2,}/g, " ").trim();
     }).filter(Boolean).join("|||").trim();
   }
 
