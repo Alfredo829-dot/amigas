@@ -161,7 +161,7 @@
       yo + " es tu amigo de años. Confianza de toda la vida, de tú, sin formalismos.\n" +
       (typeof ESTILO_WHATS !== "undefined" ? ESTILO_WHATS + "\n" : "") +
       (esGrupo && typeof GRUPO_EJEMPLOS !== "undefined" ? GRUPO_EJEMPLOS + "\n" : "") +
-      (recuerdos() ? ("Recuerdos que comparten con " + yo + " (para ustedes pasaron de verdad; sácalos de vez en cuando con naturalidad, tipo «¿te acuerdas cuando...?», sin decir que fue imaginado ni repetir siempre el mismo):\n" + recuerdos() + "\n") : "") +
+      (recuerdos() ? ("Recuerdos que comparten con " + yo + " (para ustedes pasaron de verdad; sácalos con naturalidad cuando venga al caso, con detalles concretos (lugar, qué pasó), tipo «¿te acuerdas cuando...?», sin decir que fue imaginado ni repetir siempre el mismo):\n" + recuerdos() + "\n") : "") +
       HARD_LINE;
   }
 
@@ -413,7 +413,7 @@
         const iU = histBase.map((x) => x.rol).lastIndexOf("alfredo");
         const abiertas = histBase.slice(iU + 1).filter((x) => x.rol !== "sys" && !x.error).map((x) => String(x.texto).split(/\s+/).slice(0, 3).join(" "));
         const userMsg = esGrupo
-          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas." + (abiertas.length ? (" Ya empezaron con: " + abiertas.map((a) => "«" + a + "»").join(", ") + ". Tú empieza distinto.") : ""))
+          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas." + (recuerdos() && /acuerd|recuerd|aquella vez|esa vez/i.test(t) ? " Él pregunta por un recuerdo: menciona un detalle concreto de los Recuerdos (lugar, qué pasó, quién), distinto al de las otras." : "") + (abiertas.length ? (" Ya empezaron con: " + abiertas.map((a) => "«" + a + "»").join(", ") + ". Tú empieza distinto.") : ""))
           : t;
         const historial = esGrupo
           ? [{ role: "user", content: userMsg }]
