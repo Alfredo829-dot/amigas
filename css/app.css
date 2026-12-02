@@ -119,3 +119,21 @@ label.fila input, label.fila select, label.fila textarea { width: 100%; margin-t
 #visorAv p { color: #e9edef; margin-top: 12px; }
 .av-fila { display: flex; gap: 8px; align-items: flex-end; }
 .av-fila .btn { width: auto; padding: 10px 12px; }
+
+#lista { flex: 1; overflow: auto; background: var(--bg); }
+.fila-chat { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; color: inherit; }
+.fila-chat:active { background: #152026; }
+.fila-chat img, .fila-chat .avas { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.fila-chat .avas { position: relative; }
+.fila-chat .avas img { width: 26px; height: 26px; position: absolute; border: 2px solid var(--bg); }
+.fila-chat .avas img:nth-child(1) { top: 0; left: 0; }
+.fila-chat .avas img:nth-child(2) { top: 0; right: 0; }
+.fila-chat .avas img:nth-child(3) { bottom: 0; left: 10px; }
+.fila-info { flex: 1; min-width: 0; }
+.fila-top { display: flex; align-items: baseline; gap: 8px; }
+.fila-top b { flex: 1; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-top time { color: var(--muted); font-size: 12px; flex-shrink: 0; }
+.fila-preview { color: var(--muted); font-size: 14px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.en-lista #chips, body.en-lista #thread, body.en-lista #composer, body.en-lista #autoBar, body.en-lista #menciones, body.en-lista #btnAuto { display: none !important; }
+body.en-chat #lista { display: none !important; }
+body.en-dm #chips, body.en-dm #btnAuto, body.en-dm #autoBar { display: none !important; }

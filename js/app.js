@@ -15,7 +15,7 @@
 
   const $ = (id) => document.getElementById(id);
   const state = {
-    sala: "group",
+    sala: "group", vista: "lista",
     chars: [],
     hist: { group: [] },
     busy: false,
@@ -51,6 +51,14 @@
   function cargarHist() {
     try { state.hist = JSON.parse(localStorage.getItem(LS.history) || "{}") || {}; } catch (e) { state.hist = {}; }
     if (!state.hist.group) state.hist.group = [];
+    (typeof CHARS_FABRICA !== "undefined" ? CHARS_FABRICA : []).forEach((c) => {
+      if (state.hist[c.id] && !state.hist["dm:" + c.id]) {
+        state.hist["dm:" + c.id] = state.hist[c.id];
+        delete state.hist[c.id];
+      }
+      if (!state.hist["dm:" + c.id]) state.hist["dm:" + c.id] = [];
+    });
+    guardarHist();
   }
   function guardarHist() { localStorage.setItem(LS.history, JSON.stringify(state.hist)); }
   function salaKey() { return state.sala === "group" ? "group" : "dm:" + state.sala; }
@@ -140,8 +148,12 @@
     if (!forzar && n % 3 !== 0) return false;
     resumiendo = true;
     try {
-      const tr = transcripcion(state.hist.group || [], 24);
-      if (!tr) return false;
+      let tr = "Grupo:\n" + (transcripcion(state.hist.group || [], 16) || "");
+      (state.chars || []).forEach((c) => {
+        const arr = state.hist["dm:" + c.id] || [];
+        if (arr.length) tr += "\nChat con " + c.nombre + ":\n" + transcripcion(arr, 8);
+      });
+      if (!tr.replace(/Grupo:\s*/, "").trim()) return false;
       const sis = "Llevas la memoria de un grupo de amigas con " + nombreUser() + ". Devuelve SOLO una lista de máximo 12 recuerdos compartidos, una línea cada uno empezando con «- », de máximo 15 palabras: anécdotas, planes, escenas que imaginaron juntos (escríbelas como si de verdad pasaron), gustos y datos que él contó. Conserva los recuerdos previos importantes, quita repetidos. Sin introducción.";
       const out = await AI.chat(sis, [{ role: "user", content: "Recuerdos actuales:\n" + (recuerdos() || "(ninguno)") + "\n\nPlática reciente:\n" + tr }]);
       const lineas = String(out.texto || "").split(/\n|\|\|\|/).map((l) => l.trim()).filter((l) => /^[-•*]/.test(l)).map((l) => "- " + l.replace(/^[-•*]\s*/, "")).slice(0, 12);
@@ -280,6 +292,91 @@
     return div;
   }
 
+  function ultimoDe(k) {
+    const arr = (state.hist[k] || []).filter((m) => !m.typing && m.rol !== "sys");
+    return arr.length ? arr[arr.length - 1] : null;
+  }
+  function previewDe(m) {
+    if (!m) return "Sin mensajes";
+    const nom = m.rol === "alfredo" ? "Tú" : ((charById(m.rol) || {}).nombre || "");
+    const txt = String(m.texto || "").replace(/\s+/g, " ").trim();
+    return (m.rol === "alfredo" || state.sala === "group" ? nom + ": " : "") + txt;
+  }
+
+  function pintarLista() {
+    const box = $("lista");
+    if (!box) return;
+    box.innerHTML = "";
+    const filas = [{ k: "group", sala: "group", vista: "lista", titulo: "Las de siempre", sub: "5 amigas" }].concat(
+      state.chars.map((c) => ({ k: "dm:" + c.id, sala: c.id, titulo: c.nombre, sub: c.vibe, ch: c }))
+    );
+    filas.sort((a, b) => {
+      const ta = (ultimoDe(a.k) || {}).ts || (a.sala === "group" ? 1 : 0);
+      const tb = (ultimoDe(b.k) || {}).ts || (b.sala === "group" ? 1 : 0);
+      return tb - ta;
+    });
+    filas.forEach((f) => {
+      const u = ultimoDe(f.k);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "fila-chat";
+      if (f.ch) {
+        const img = document.createElement("img");
+        img.src = avatarDataURL(f.ch, 104);
+        img.alt = "";
+        b.appendChild(img);
+      } else {
+        const av = document.createElement("div");
+        av.className = "avas";
+        state.chars.slice(0, 3).forEach((c) => {
+          const img = document.createElement("img");
+          img.src = avatarDataURL(c, 52);
+          img.alt = "";
+          av.appendChild(img);
+        });
+        b.appendChild(av);
+      }
+      const info = document.createElement("div");
+      info.className = "fila-info";
+      const top = document.createElement("div");
+      top.className = "fila-top";
+      const nom = document.createElement("b");
+      nom.textContent = f.titulo;
+      const tm = document.createElement("time");
+      tm.textContent = u ? hora(u.ts) : "";
+      top.appendChild(nom);
+      top.appendChild(tm);
+      const pre = document.createElement("div");
+      pre.className = "fila-preview";
+      pre.textContent = u ? (u.rol === "alfredo" ? "Tú: " : (f.sala === "group" && charById(u.rol) ? charById(u.rol).nombre + ": " : "")) + String(u.texto || "").replace(/\s+/g, " ") : "Sin mensajes";
+      info.appendChild(top);
+      info.appendChild(pre);
+      b.appendChild(info);
+      b.onclick = () => irA(f.sala);
+      box.appendChild(b);
+    });
+  }
+
+  function mostrarVista() {
+    const enLista = state.vista === "lista";
+    document.body.classList.toggle("en-lista", enLista);
+    document.body.classList.toggle("en-chat", !enLista);
+    document.body.classList.toggle("en-dm", !enLista && state.sala !== "group");
+    $("lista").hidden = !enLista;
+    $("btnBack").classList.toggle("hidden", enLista);
+    $("btnAuto").classList.toggle("hidden", enLista || state.sala !== "group");
+  }
+
+  function irLista() {
+    pausarAuto(true);
+    state.vista = "lista";
+    mostrarVista();
+    pintarLista();
+    $("headerAvas").innerHTML = "";
+    $("headerTitulo").textContent = "Chats";
+    $("headerSub").textContent = "Las de siempre · +18";
+  }
+
   function renderThread() {
     const box = $("thread");
     const lista = msgs();
@@ -320,12 +417,10 @@
     if (state.sala === "group") {
       $("headerTitulo").textContent = "Las de siempre";
       $("headerSub").textContent = "5 amigas · +18";
-      $("btnBack").classList.add("hidden");
     } else {
       const ch = charById(state.sala);
       $("headerTitulo").textContent = ch ? ch.nombre : "";
       $("headerSub").textContent = ch ? (ch.edad + " años · " + ch.vibe) : "";
-      $("btnBack").classList.remove("hidden");
     }
   }
 
@@ -371,6 +466,8 @@
     if (state.busy) return;
     pausarAuto(true);
     state.sala = sala;
+    state.vista = "chat";
+    mostrarVista();
     pintarHeader();
     pintarChips();
     renderThread();
@@ -433,7 +530,7 @@
     } finally {
       state.busy = false;
       $("btnSend").disabled = false;
-      if (esGrupo) actualizarRecuerdos(false);
+      actualizarRecuerdos(false);
       if (autoEstaba && state.auto.on) reanudarAuto();
     }
   }
@@ -528,6 +625,7 @@
     $("ajProv").value = AI.proveedor();
     $("ajModelo").value = AI.modelo();
     $("ajNombre").value = nombreUser();
+    if ($("ajChatActual")) $("ajChatActual").textContent = "Este chat: " + (state.vista === "lista" ? "ninguno abierto (usa Exportar/Borrar todos, o entra a un chat)." : (state.sala === "group" ? "el grupo" : ((charById(state.sala) || {}).nombre || "1 a 1"))) + ".";
     $("ajRecuerdos").value = recuerdos();
     $("ajResponden").value = localStorage.getItem("amigas_responden") || "todas";
     $("ajVoz").checked = VOZ.enabled();
@@ -635,16 +733,17 @@
     }
   }
 
-  function exportar() {
-    const blob = new Blob([JSON.stringify({ cuando: new Date().toISOString(), hist: state.hist }, null, 2)], { type: "application/json" });
+  function exportar(solo) {
+    const hist = solo ? { [solo]: state.hist[solo] || [] } : state.hist;
+    const blob = new Blob([JSON.stringify({ cuando: new Date().toISOString(), hist }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "las-de-siempre-chat.json";
+    a.download = solo ? ("las-de-siempre-" + solo.replace(":", "-") + ".json") : "las-de-siempre-chat.json";
     a.click();
     const lineas = [];
-    Object.keys(state.hist).forEach((k) => {
+    Object.keys(hist).forEach((k) => {
       lineas.push("=== " + k + " ===");
-      (state.hist[k] || []).forEach((m) => {
+      (hist[k] || []).forEach((m) => {
         const nom = m.rol === "alfredo" ? nombreUser() : ((charById(m.rol) || {}).nombre || m.rol);
         lineas.push("[" + hora(m.ts) + "] " + nom + ": " + m.texto);
       });
@@ -653,7 +752,7 @@
     const t = new Blob([lineas.join("\n")], { type: "text/plain;charset=utf-8" });
     const b = document.createElement("a");
     b.href = URL.createObjectURL(t);
-    b.download = "las-de-siempre-chat.txt";
+    b.download = solo ? ("las-de-siempre-" + solo.replace(":", "-") + ".txt") : "las-de-siempre-chat.txt";
     b.click();
   }
 
@@ -689,9 +788,7 @@
     cargarChars();
     cargarHist();
     mostrar("app");
-    pintarHeader();
-    pintarChips();
-    renderThread();
+    irLista();
     sistemaStatus();
     $("ajVoz").checked = VOZ.enabled();
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -754,7 +851,7 @@
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
     });
 
-    $("btnBack").addEventListener("click", () => irA("group"));
+    $("btnBack").addEventListener("click", () => irLista());
     $("btnAuto").addEventListener("click", toggleAuto);
     $("btnAutoPausa").addEventListener("click", () => { if (state.auto.paused) reanudarAuto(); else pausarAuto(false); });
     $("autoVel").addEventListener("change", () => { state.auto.vel = $("autoVel").value; });
@@ -802,10 +899,20 @@
       pintarHeader();
       pintarChips();
     });
-    $("ajExportar").addEventListener("click", exportar);
+    $("ajChatActual").textContent = "Este chat: " + (state.sala === "group" ? "el grupo" : ((charById(state.sala) || {}).nombre || "1 a 1")) + ".";
+    $("ajExportarEste").addEventListener("click", () => exportar(salaKey()));
+    $("ajBorrarEste").addEventListener("click", () => {
+      const nom = state.sala === "group" ? "el grupo" : ((charById(state.sala) || {}).nombre || "este chat");
+      if (!confirm("¿Borrar el historial de " + nom + "?")) return;
+      state.hist[salaKey()] = [];
+      guardarHist();
+      renderThread();
+    });
+    $("ajExportar").addEventListener("click", () => exportar());
     $("ajBorrar").addEventListener("click", () => {
       if (!confirm("¿Borrar todo el historial de este teléfono?")) return;
       state.hist = { group: [] };
+      (state.chars || []).forEach((c) => { state.hist["dm:" + c.id] = []; });
       guardarHist();
       renderThread();
     });
