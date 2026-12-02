@@ -186,6 +186,10 @@
       const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p) && !(RE_CITA.test(p) && !RE_FANTASIA.test(p)));
       return trozos.join(" ").replace(/\s*[-—~]?\s*\b(jessica|xoxo)\b\s*$/i, "").replace(/\bnena\b/gi, "wey").replace(/\btárnica\b/gi, "")
         .replace(/\bvosotr[ao]s\b/gi, "ustedes").replace(/\bos (vais|vamos)\b/gi, "se van").replace(/\btío\b/gi, "wey").replace(/\bguay\b/gi, "chido").replace(/\bmolar?\b/gi, "está chido")
+        .replace(/\bcontame\b/gi, "cuentame").replace(/\bdecime\b/gi, "dime").replace(/\bvenite\b/gi, "vente")
+        .replace(/\btenés\b/gi, "tienes").replace(/\bquerés\b/gi, "quieres").replace(/\bpodés\b/gi, "puedes")
+        .replace(/\bsabés\b/gi, "sabes").replace(/\bandás\b/gi, "andas").replace(/\bvenís\b/gi, "vienes")
+        .replace(/\bsos\b/gi, "eres").replace(/\b\s*vos\b/gi, "").replace(/\b(mi amor|mi vida)\b/gi, "wey")
         .replace(/\s{2,}/g, " ").trim();
     }).filter(Boolean).join("|||").trim();
   }
