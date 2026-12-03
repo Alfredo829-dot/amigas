@@ -70,7 +70,6 @@
     if (t.length < 180) return [t];
     const corte = t.slice(0, Math.floor(t.length * 0.58));
     let i = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("? "), corte.lastIndexOf("! "), corte.lastIndexOf("… "));
-    if (i < 40) i = corte.lastIndexOf(", ");
     if (i < 40) return [t];
     const a = t.slice(0, i + 1).trim(), b = t.slice(i + 1).trim();
     return b.length < 8 ? [t] : [a, b];
