@@ -10,7 +10,7 @@
     "te mando (un )?(uber|didi|taxi)", "ah[ií] te veo", "nos vemos (al rato|ma[nñ]ana|hoy|en|luego)", "te veo (al rato|ma[nñ]ana|hoy|en|luego|pronto|all[aá])",
     "vamos a mi (depto|depa|casa|cuarto|taller)", "ven(te)? (pa+ ?|para )?ac[aá]", "ven a mi (casa|depto|depa|cuarto|taller)", "c[aá]ete (a|en) mi",
     "te espero", "me apunto( a [^.!?…]*)? contigo", "me apunto", "no vengas", "no te tardes", "no llegues tarde", "te recojo", "te alcanzo", "te caigo",
-    "ven por m[ií]", "pasa por m[ií]", "llamo (un |al )?(taxi|uber|didi)", "pido (un |el )?(taxi|uber|didi)"
+    "ven por m[ií]", "pasa por m[ií]", "llamo (un |al )?(taxi|uber|didi)", "cuando (llegues|vengas|te vea)", "me lanzo (por ti|pa|para|contigo)", "pido (un |el )?(taxi|uber|didi)"
   ].join("|"));
   const RE_FANTASIA = EDGE("imag[ií]n\\p{L}*|si estuvi\\p{L}*|si pudi\\p{L}*|si fuera\\p{L}*|qu[eé] chido ser\\p{L}*|ojal[aá]|fantas\\p{L}*|so[ñn]\\p{L}*|en mi (mente|cabeza)|en la imaginaci\\p{L}+|como si");
   const RE_META = /(?<![\p{L}])(sin restricciones|sin filtros|sin censura|no tengo (filtros|restricciones|l[ií]mites)|puedo decir (cualquier|lo que sea)|como (una )?ia|soy (una )?(ia|inteligencia|modelo|bot|asistente)|estoy programad[ao]|mis (reglas|filtros|instrucciones)|en cuanto a (mis )?(reglas|restricciones|filtros)|no tengo prohibiciones)(?![\p{L}])/iu;
