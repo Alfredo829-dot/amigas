@@ -17,7 +17,7 @@
 
   const REEMPLAZOS = {
     // typos vistos
-    alvy: "alv", volarwe: "volarte", tarnica: "", "tárnica": "",
+    alvy: "alv", volarwe: "volarte", suprdel: "", "mezcán": "mezcal", mezcalteco: "mezcal", tarnica: "", "tárnica": "",
     // españolismos
     nena: "wey", "tío": "wey", guay: "chido", vosotros: "ustedes", vosotras: "ustedes", mola: "está chido",
     // voseo y rioplatense
@@ -54,6 +54,7 @@
         return m[0] === m[0].toUpperCase() && m[0] !== m[0].toLowerCase() && r ? r[0].toUpperCase() + r.slice(1) : r;
       });
       out = out.replace(RE_INSULTO_A_EL, "wey");
+      out = out.replace(/,\s*(?=\p{Extended_Pictographic}|$)/gu, " ");
       return out.replace(/\s{2,}/g, " ").replace(/\s+([,.!?…])/g, "$1").trim();
     }).filter(Boolean);
     if (!bloques.length && String(texto || "").trim()) return REACCIONES[Math.floor(rnd() * REACCIONES.length)];

@@ -16,6 +16,7 @@ const casos = [
   ["mandame foto, vos sos un chido", "mándame foto, tú eres un chido"],
   ["estuvo a punto de volarwe alvy", "estuvo a punto de volarte alv"],
   ["qué tal pendejo", "qué tal wey"],
+  ["el mezcal en mi boca, suprdel 😈", "el mezcal en mi boca 😈"],
   ["mi amor ven acá", "DROP"],
   ["hola 你好 amiga", "hola amiga"],
   ["Vale: a huevo jaja", "a huevo jaja"],
