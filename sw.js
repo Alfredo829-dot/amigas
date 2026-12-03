@@ -1,5 +1,5 @@
 const CACHE = "amigas-v16";
-const CORE = ["./", "index.html", "css/app.css", "js/filtros.js", "js/comandos.js", "js/chars.js", "js/keys.js", "js/ai.js", "js/voz.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "avatars/brisa.webp", "avatars/luna.webp", "avatars/mora.webp", "avatars/renata.webp", "avatars/vale.webp"];
+const CORE = ["./", "index.html", "css/app.css", "js/filtros.js", "js/comandos.js", "js/web.js", "js/chars.js", "js/keys.js", "js/ai.js", "js/voz.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "avatars/brisa.webp", "avatars/luna.webp", "avatars/mora.webp", "avatars/renata.webp", "avatars/vale.webp"];
 
 self.addEventListener("install", (e) => {
   // Si un archivo falla, no se cae la instalación entera.

@@ -72,6 +72,11 @@
     <button type="button" data-cmd="/recuerda ">📌 Fijar recuerdo</button>
     <button type="button" id="hInt">🔥 atrevida</button>
     <button type="button" id="hLargo">📏 normales</button>
+    <button type="button" data-cmd="/busca ">🌐 Buscar</button>
+    <button type="button" data-cmd="/clima">☁️ Clima</button>
+    <button type="button" data-cmd="/noticias">📰 Noticias</button>
+    <button type="button" data-cmd="/tendencias">📈 Tendencias</button>
+    <button type="button" data-cmd="/musica ">🎵 Música</button>
     <button type="button" data-cmd="/ayuda">❔ Ayuda</button>
   </div>
   <form id="composer" autocomplete="off">
@@ -130,6 +135,10 @@
     <label class="fila">Largo de respuestas
       <select id="ajLargo"><option value="cortas">Cortas</option><option value="normales">Normales</option><option value="largas">Largas</option></select>
     </label>
+    <label class="toggle"><input type="checkbox" id="ajWeb" checked> Que busquen en internet solas (clima, noticias, lo que menciones). Gratis, sin llaves.</label>
+    <label class="fila">Tu ciudad (para el clima)
+      <input id="ajCiudad" maxlength="40" placeholder="Ciudad de México">
+    </label>
     <h3 style="margin-top:14px">Tu nombre en el grupo</h3>
     <label class="fila">Cómo te dicen
       <input id="ajNombre" value="Alfredo" maxlength="24">
@@ -171,6 +180,7 @@
 
 <script src="js/filtros.js"></script>
 <script src="js/comandos.js"></script>
+<script src="js/web.js"></script>
 <script src="js/chars.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/ai.js"></script>

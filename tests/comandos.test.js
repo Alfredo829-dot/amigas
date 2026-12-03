@@ -10,5 +10,7 @@ assert.strictEqual(C.normIntensidad("Suave"), "suave");
 assert.strictEqual(C.normIntensidad("nada"), null);
 assert.strictEqual(C.normLargo("LARGAS"), "largas");
 assert.deepStrictEqual(C.sugerir("/re").map((x) => x.cmd), ["reto", "recuerda"]);
+assert.deepStrictEqual(C.parse("/buscar Bad Bunny"), { cmd: "busca", arg: "Bad Bunny" });
+assert.strictEqual(C.parse("/música x").cmd, "musica");
 assert.ok(C.instruccion("reto", "", "Alfredo").includes("nada de verse en persona"));
 console.log("comandos OK");

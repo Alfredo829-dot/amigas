@@ -12,9 +12,15 @@
     { cmd: "olvida", ico: "🗑", ayuda: "/olvida mezcal: quita recuerdos fijados que tengan esa palabra", conArg: true },
     { cmd: "intensidad", ico: "🔥", ayuda: "/intensidad suave | atrevida | sinfreno" },
     { cmd: "largo", ico: "📏", ayuda: "/largo cortas | normales | largas" },
+    { cmd: "busca", ico: "🌐", ayuda: "/busca Michael Caine: buscan en internet y lo comentan", conArg: true },
+    { cmd: "clima", ico: "☁️", ayuda: "/clima o /clima Monterrey: el clima de ahorita" },
+    { cmd: "noticias", ico: "📰", ayuda: "/noticias: lo que pasó hoy, comentado por ellas" },
+    { cmd: "tendencias", ico: "📈", ayuda: "/tendencias: de qué se está hablando" },
+    { cmd: "musica", ico: "🎵", ayuda: "/musica Peso Pluma: rolas con link", conArg: true },
+    { cmd: "link", ico: "🔗", ayuda: "/link https://…: leen la página y la comentan", conArg: true },
     { cmd: "ayuda", ico: "❔", ayuda: "/ayuda: esta lista" }
   ];
-  const ALIAS = { confesar: "confesion", help: "ayuda", rehacer: "otra", foto: "desconocido" };
+  const ALIAS = { confesar: "confesion", help: "ayuda", rehacer: "otra", foto: "desconocido", buscar: "busca", google: "busca", tiempo: "clima", noticia: "noticias", rola: "musica", rolas: "musica", musica: "musica", leer: "link" };
 
   function sinAcentos(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
 
