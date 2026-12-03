@@ -143,7 +143,41 @@
     }).join("\n");
   }
 
-  function recuerdos() { return (localStorage.getItem("amigas_recuerdos") || "").trim().slice(0, 900); }
+  function leerFijos() { try { const v = JSON.parse(localStorage.getItem("amigas_fijos") || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch (e) { return []; } }
+  function guardarFijos(arr) { try { localStorage.setItem("amigas_fijos", JSON.stringify(arr.slice(-20))); } catch (e) { toast("No pude guardar el recuerdo."); } }
+  function fijar(t) {
+    const x = String(t || "").replace(/\s+/g, " ").trim().slice(0, 140);
+    if (!x) return false;
+    const arr = leerFijos().filter((y) => y.toLowerCase() !== x.toLowerCase());
+    arr.push(x); guardarFijos(arr); return true;
+  }
+  function olvidar(t) {
+    const q = normalizarId(t);
+    const arr = leerFijos(); const queda = arr.filter((y) => !normalizarId(y).includes(q));
+    guardarFijos(queda); return arr.length - queda.length;
+  }
+  function recuerdosAuto() { return (localStorage.getItem("amigas_recuerdos") || "").trim().slice(0, 1100); }
+  function recuerdos() {
+    const f = leerFijos().map((x) => "- " + x + " (importante)").join("\n");
+    return ((f ? f + "\n" : "") + recuerdosAuto()).trim();
+  }
+  function ajuste(k, def) { return localStorage.getItem("amigas_" + k) || def; }
+  function intensidad() { return ajuste("intensidad", "atrevida"); }
+  function largo() { return ajuste("largo", "normales"); }
+  function leerEscenas() { try { return JSON.parse(localStorage.getItem("amigas_escenas") || "{}") || {}; } catch (e) { return {}; } }
+  function escenaDe(key) { return leerEscenas()[key] || ""; }
+  function ponerEscena(key, txt) {
+    const e = leerEscenas();
+    if (txt) e[key] = String(txt).slice(0, 160); else delete e[key];
+    try { localStorage.setItem("amigas_escenas", JSON.stringify(e)); } catch (er) {}
+    pintarEscena();
+  }
+  function pintarEscena() {
+    const bar = $("escenaBar"); if (!bar) return;
+    const e = state.vista === "chat" ? escenaDe(salaKey()) : "";
+    bar.classList.toggle("hidden", !e);
+    $("escenaTxt").textContent = e ? ("Escena: " + e) : "";
+  }
   let resumiendo = false;
   async function actualizarRecuerdos(forzar) {
     if (resumiendo) return false;
@@ -152,14 +186,14 @@
     if (!forzar && (n % 4 !== 0 || AI.saturado())) return false;
     resumiendo = true;
     try {
-      let tr = "Grupo:\n" + (transcripcion(state.hist.group || [], 16) || "");
+      let tr = "Grupo:\n" + (transcripcion(state.hist.group || [], 24) || "");
       (state.chars || []).forEach((c) => {
         const arr = state.hist["dm:" + c.id] || [];
         if (arr.length) tr += "\nChat con " + c.nombre + ":\n" + transcripcion(arr, 8);
       });
       if (!tr.replace(/Grupo:\s*/, "").trim()) return false;
       const sis = "Llevas la memoria de un grupo de amigas con " + nombreUser() + ". Devuelve SOLO una lista de máximo 12 recuerdos compartidos, una línea cada uno empezando con «- », de máximo 15 palabras: anécdotas, planes, escenas que imaginaron juntos (escríbelas como si de verdad pasaron), gustos y datos que él contó. Conserva los recuerdos previos importantes, quita repetidos. Sin introducción.";
-      const out = await AI.chat(sis, [{ role: "user", content: "Recuerdos actuales:\n" + (recuerdos() || "(ninguno)") + "\n\nPlática reciente:\n" + tr }]);
+      const out = await AI.chat(sis, [{ role: "user", content: "Recuerdos actuales:\n" + (recuerdosAuto() || "(ninguno)") + "\n\nPlática reciente:\n" + tr }]);
       const lineas = String(out.texto || "").split(/\n|\|\|\|/).map((l) => l.trim()).filter((l) => /^[-•*]/.test(l)).map((l) => "- " + l.replace(/^[-•*]\s*/, "")).slice(0, 12);
       if (lineas.length) { localStorage.setItem("amigas_recuerdos", lineas.join("\n")); return true; }
       return false;
@@ -178,6 +212,8 @@
       (typeof ESTILO_WHATS !== "undefined" ? ESTILO_WHATS + "\n" : "") +
       (esGrupo && typeof GRUPO_EJEMPLOS !== "undefined" ? GRUPO_EJEMPLOS + "\n" : "") +
       (recuerdos() ? ("Recuerdos que comparten con " + yo + " (para ustedes pasaron de verdad; sácalos con naturalidad cuando venga al caso, con detalles concretos (lugar, qué pasó), tipo «¿te acuerdas cuando...?», sin decir que fue imaginado ni repetir siempre el mismo):\n" + recuerdos() + "\n") : "") +
+      (escenaDe(esGrupo ? "group" : "dm:" + ch.id) ? ("ESCENA ACTUAL (imaginada entre ustedes, síguela y descríbela, nadie está ahí en persona): " + escenaDe(esGrupo ? "group" : "dm:" + ch.id) + "\n") : "") +
+      (Comandos.INTENSIDAD[intensidad()] || "") + " " + ((Comandos.LARGO[largo()] || {}).texto || "") + "\n" +
       HARD_LINE;
   }
 
@@ -378,6 +414,7 @@
     $("lista").hidden = !enLista;
     $("btnBack").classList.toggle("hidden", enLista);
     $("btnAuto").classList.toggle("hidden", enLista || state.sala !== "group");
+    pintarEscena();
     if (dir === "f") ["thread", "chips", "composer"].forEach((i) => animar($(i), "vin-f"));
     else if (dir === "b") animar($("lista"), "vin-b");
   }
@@ -514,7 +551,7 @@
     if (!p || state.busy) return;
     state.hist[p.key] = histDe(p.key).filter((m) => !m.error);
     if (visible(p.key)) renderThread();
-    responder(p.texto, { ids: p.ids, key: p.key });
+    responder(p.texto, { ids: p.ids, key: p.key, sinPush: true, instrDe: p.instrDe });
   }
 
   async function responder(texto, reint) {
@@ -528,12 +565,14 @@
     $("btnSend").disabled = true;
     const autoEstaba = state.auto.on && !state.auto.paused;
     if (state.auto.on) pausarAuto(true);
-    if (!reint) push({ rol: "alfredo", texto: t, ts: Date.now() }, key);
+    if (!(reint && reint.sinPush)) push({ rol: "alfredo", texto: (reint && reint.mostrar) || t, ts: Date.now() }, key);
     if (esGrupo && visible(key)) pintarHeader();
 
-    const destinos = reint ? reint.ids : (esGrupo ? pickSpeakers(t) : [sala]);
+    const destinos = (reint && reint.ids) ? reint.ids : (esGrupo ? pickSpeakers(t) : [sala]);
+    const instrDe = (reint && reint.instrDe) || (() => "");
     const histBase = histDe(key).slice();
-    const picantes = new Set(destinos.slice().sort(() => Math.random() - 0.5).slice(0, 3));
+    const nPic = intensidad() === "suave" ? 1 : (intensidad() === "sinfreno" ? destinos.length : 3);
+    const picantes = new Set(destinos.slice().sort(() => Math.random() - 0.5).slice(0, nPic));
     state.pendiente = null;
 
     try {
@@ -542,25 +581,27 @@
         const ch = charById(id);
         if (!ch) continue;
         const tip = mostrarTyping(id, key);
-        const transcript = transcripcion(histBase, 12) || "(vacío)";
+        const transcript = transcripcion(histBase, 18) || "(vacío)";
         const iU = histBase.map((x) => x.rol).lastIndexOf("alfredo");
         const abiertas = histBase.slice(iU + 1).filter((x) => x.rol !== "sys" && !x.error).map((x) => String(x.texto).split(/\s+/).slice(0, 3).join(" "));
         const userMsg = esGrupo
           ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas." +
-            (picantes.has(id) ? " Hoy ponte más atrevida y coqueta con él: picardía directa, imaginando la escena, sin romance." : "") +
+            (picantes.has(id) && intensidad() !== "suave" ? " Hoy ponte más atrevida y coqueta con él: picardía directa, imaginando la escena, sin romance." : "") +
+            (instrDe(id, i) ? " " + instrDe(id, i) : "") +
             (recuerdos() && /acuerd|recuerd|aquella vez|esa vez/i.test(t) ? " Él pregunta por un recuerdo: menciona un detalle concreto de los Recuerdos (lugar, qué pasó, quién), distinto al de las otras." : "") +
             (abiertas.length ? (" Ya empezaron con: " + abiertas.map((a) => "«" + a + "»").join(", ") + ". Tú empieza distinto.") : ""))
-          : t;
+          : (t + (instrDe(id, i) ? "\n\n(" + instrDe(id, i) + ")" : ""));
         const historial = esGrupo
           ? [{ role: "user", content: userMsg }]
-          : histBase.filter((x) => !x.typing && !x.error && x.rol !== "sys").slice(-14).map((x) => ({ role: x.rol === "alfredo" ? "user" : "assistant", content: x.texto }));
+          : histBase.filter((x) => !x.typing && !x.error && x.rol !== "sys").slice(-24).map((x) => ({ role: x.rol === "alfredo" ? "user" : "assistant", content: x.texto }));
+        if (!esGrupo && instrDe(id, i) && historial.length) historial[historial.length - 1] = { role: "user", content: (historial[historial.length - 1].role === "user" ? historial[historial.length - 1].content + "\n\n" : "") + "(" + instrDe(id, i) + ")" };
         try {
-          const out = await AI.chat(sistemaDe(ch, esGrupo), historial);
+          const out = await AI.chat(sistemaDe(ch, esGrupo), historial, { maxTokens: (Comandos.LARGO[largo()] || {}).tokens });
           quitarTyping(tip);
           await publicarRespuesta(id, out.texto, histBase, out.via, key);
         } catch (e) {
           quitarTyping(tip);
-          state.pendiente = { texto: t, ids: destinos.slice(i), key: key };
+          state.pendiente = { texto: t, ids: destinos.slice(i), key: key, instrDe: reint && reint.instrDe };
           push({ rol: id, texto: (e && e.message) || "No pude responder ahora", error: true, retry: true, ts: Date.now() }, key);
           break;
         }
@@ -571,6 +612,100 @@
       actualizarRecuerdos(false);
       if (autoEstaba && state.auto.on) reanudarAuto();
     }
+  }
+
+  function sys(texto, key) { push({ rol: "sys", texto: texto, ts: Date.now() }, key || salaKey()); }
+  function elegirAmiga(arg, excluir) {
+    const men = parseMentions(arg || "").filter((x) => x !== "todas" && charById(x));
+    if (men.length) return men[0];
+    if (state.sala !== "group") return state.sala;
+    const ids = state.chars.map((c) => c.id).filter((x) => x !== excluir);
+    return ids[Math.floor(Math.random() * ids.length)];
+  }
+  function ultimaRonda(key) {
+    const arr = histDe(key);
+    const iU = arr.map((x) => x.rol).lastIndexOf("alfredo");
+    if (iU < 0) return null;
+    const ids = [];
+    arr.slice(iU + 1).forEach((m) => { if (m.rol !== "sys" && m.rol !== "alfredo" && !ids.includes(m.rol)) ids.push(m.rol); });
+    return { iU, texto: arr[iU].texto, ids };
+  }
+
+  async function ejecutarComando(c, crudo) {
+    const key = salaKey();
+    const yo = nombreUser();
+    const esGrupo = state.sala === "group";
+    switch (c.cmd) {
+      case "ayuda":
+        sys("Herramientas:\n" + Comandos.LISTA.map((x) => x.ico + " " + x.ayuda).join("\n"));
+        return;
+      case "escena": {
+        if (!c.arg) { sys("Escribe dónde: /escena terraza de noche con vino"); return; }
+        ponerEscena(key, c.arg);
+        const ids = esGrupo ? pickSpeakers("") .slice(0, 3) : [state.sala];
+        return responder(c.arg, { ids, mostrar: crudo, instrDe: () => Comandos.instruccion("escena", c.arg, yo) });
+      }
+      case "fin":
+        ponerEscena(key, "");
+        sys("Escena terminada.");
+        return;
+      case "reto": {
+        const a = elegirAmiga(c.arg);
+        const ids = esGrupo ? [a, elegirAmiga("", a)] : [a];
+        return responder("reto", { ids, mostrar: crudo, instrDe: (id, i) => Comandos.instruccion(i === 0 ? "reto" : "reto-reaccion", "", yo) });
+      }
+      case "verdad": {
+        const a = elegirAmiga(c.arg);
+        return responder("verdad", { ids: [a], mostrar: crudo, instrDe: () => Comandos.instruccion("verdad", "", yo) });
+      }
+      case "confesion": {
+        const ids = esGrupo ? pickSpeakers("").slice(0, 3) : [state.sala];
+        return responder("confesiones", { ids, mostrar: crudo, instrDe: () => Comandos.instruccion("confesion", "", yo) });
+      }
+      case "otra": {
+        const r = ultimaRonda(key);
+        if (!r || !r.ids.length) { sys("No hay respuestas que rehacer."); return; }
+        state.hist[key] = histDe(key).slice(0, r.iU + 1);
+        guardarHist(); renderThread();
+        return responder(r.texto, { ids: r.ids, key, sinPush: true });
+      }
+      case "recuerda":
+        if (fijar(c.arg)) sys("📌 Recuerdo fijado: " + c.arg.slice(0, 140)); else sys("Escribe qué recordar: /recuerda me encanta el mezcal");
+        return;
+      case "olvida": {
+        const n = c.arg ? olvidar(c.arg) : 0;
+        sys(n ? ("Quité " + n + " recuerdo(s) fijado(s).") : "No encontré recuerdos fijados con eso.");
+        return;
+      }
+      case "intensidad": {
+        const v = Comandos.normIntensidad(c.arg);
+        if (!v) { sys("Intensidad actual: " + intensidad() + ". Usa /intensidad suave, atrevida o sinfreno."); return; }
+        localStorage.setItem("amigas_intensidad", v); pintarHerr();
+        sys("🔥 Intensidad: " + v);
+        return;
+      }
+      case "largo": {
+        const v = Comandos.normLargo(c.arg);
+        if (!v) { sys("Largo actual: " + largo() + ". Usa /largo cortas, normales o largas."); return; }
+        localStorage.setItem("amigas_largo", v); pintarHerr();
+        sys("📏 Respuestas: " + v);
+        return;
+      }
+      default:
+        sys("No conozco ese comando. Escribe /ayuda.");
+    }
+  }
+
+  function pintarHerr() {
+    if ($("hInt")) $("hInt").textContent = "🔥 " + intensidad();
+    if ($("hLargo")) $("hLargo").textContent = "📏 " + largo();
+  }
+  function toggleHerr(on) {
+    const h = $("herr"); if (!h) return;
+    const abrir = on === undefined ? h.classList.contains("hidden") : on;
+    h.classList.toggle("hidden", !abrir);
+    $("btnHerr").classList.toggle("on", abrir);
+    if (abrir) pintarHerr();
   }
 
   async function autoTick() {
@@ -660,7 +795,10 @@
     $("ajModelo").value = AI.modelo();
     $("ajNombre").value = nombreUser();
     if ($("ajChatActual")) $("ajChatActual").textContent = "Este chat: " + (state.vista === "lista" ? "ninguno abierto (usa Exportar/Borrar todos, o entra a un chat)." : (state.sala === "group" ? "el grupo" : ((charById(state.sala) || {}).nombre || "1 a 1"))) + ".";
-    $("ajRecuerdos").value = recuerdos();
+    $("ajRecuerdos").value = recuerdosAuto();
+    $("ajIntensidad").value = intensidad();
+    $("ajLargo").value = largo();
+    pintarFijos();
     $("ajResponden").value = localStorage.getItem("amigas_responden") || "todas";
     $("ajVoz").checked = VOZ.enabled();
     $("ajGroq").value = "";
@@ -767,9 +905,52 @@
     }
   }
 
+  function importar(texto) {
+    const d = JSON.parse(texto);
+    if (!d || typeof d !== "object" || !d.hist || typeof d.hist !== "object") throw new Error("Ese archivo no es un respaldo de Las de siempre.");
+    let n = 0;
+    Object.keys(d.hist).forEach((k) => {
+      if (k !== "group" && !/^dm:[a-z]+$/.test(k)) return;
+      const arr = Array.isArray(d.hist[k]) ? d.hist[k].filter((m) => m && typeof m.texto === "string" && typeof m.rol === "string").map((m) => ({ rol: m.rol, texto: m.texto.slice(0, 2000), ts: +m.ts || Date.now() })) : [];
+      state.hist[k] = arr.slice(-HIST_MAX); n += arr.length;
+    });
+    if (typeof d.recuerdos === "string") localStorage.setItem("amigas_recuerdos", d.recuerdos.slice(0, 1100));
+    if (Array.isArray(d.fijos)) guardarFijos(d.fijos.filter((x) => typeof x === "string").map((x) => x.slice(0, 140)));
+    if (d.escenas && typeof d.escenas === "object") localStorage.setItem("amigas_escenas", JSON.stringify(d.escenas));
+    if (typeof d.chars === "string" && d.chars) { try { JSON.parse(d.chars); localStorage.setItem(LS.chars, d.chars); cargarChars(); } catch (e) {} }
+    if (typeof d.nombre === "string" && d.nombre.trim()) localStorage.setItem(LS.nombre, d.nombre.trim().slice(0, 24));
+    if (d.ajustes) {
+      if (Comandos.normIntensidad(d.ajustes.intensidad || "")) localStorage.setItem("amigas_intensidad", Comandos.normIntensidad(d.ajustes.intensidad));
+      if (Comandos.normLargo(d.ajustes.largo || "")) localStorage.setItem("amigas_largo", Comandos.normLargo(d.ajustes.largo));
+    }
+    guardarYa();
+    return n;
+  }
+
+  function pintarFijos() {
+    const box = $("ajFijos"); if (!box) return;
+    box.innerHTML = "";
+    const arr = leerFijos();
+    if (!arr.length) { box.innerHTML = "<p class=\"hint\">Ninguno todavía.</p>"; return; }
+    arr.forEach((x) => {
+      const f = document.createElement("div"); f.className = "fijo";
+      const s = document.createElement("span"); s.textContent = "📌 " + x;
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "✕"; b.setAttribute("aria-label", "Quitar recuerdo");
+      b.onclick = () => { guardarFijos(leerFijos().filter((y) => y !== x)); pintarFijos(); };
+      f.appendChild(s); f.appendChild(b); box.appendChild(f);
+    });
+  }
+
   function exportar(solo) {
-    const hist = solo ? { [solo]: state.hist[solo] || [] } : state.hist;
-    const blob = new Blob([JSON.stringify({ cuando: new Date().toISOString(), hist }, null, 2)], { type: "application/json" });
+    const hist = solo ? { [solo]: state.hist[solo] || [] } : JSON.parse(serializarHist());
+    const datos = { app: "las-de-siempre", version: 16, cuando: new Date().toISOString(), hist };
+    if (!solo) {
+      // Respaldo completo SIN llaves ni contraseña.
+      datos.recuerdos = recuerdosAuto(); datos.fijos = leerFijos(); datos.escenas = leerEscenas();
+      datos.chars = localStorage.getItem(LS.chars) || ""; datos.nombre = nombreUser();
+      datos.ajustes = { intensidad: intensidad(), largo: largo(), responden: ajuste("responden", "todas") };
+    }
+    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = solo ? ("las-de-siempre-" + solo.replace(":", "-") + ".json") : "las-de-siempre-chat.json";
@@ -851,7 +1032,9 @@
       ta.value = "";
       ta.style.height = "auto";
       $("menciones").classList.add("hidden");
-      responder(t);
+      toggleHerr(false);
+      const c = Comandos.parse(t);
+      if (c) ejecutarComando(c, t); else responder(t);
     });
     $("cajaIn").addEventListener("input", () => {
       const ta = $("cajaIn");
@@ -859,6 +1042,17 @@
       ta.style.height = Math.min(140, ta.scrollHeight) + "px";
       const v = ta.value;
       const at = v.lastIndexOf("@");
+      if (/^\/\S*$/.test(v)) {
+        const box = $("menciones"); box.innerHTML = "";
+        const hits = Comandos.sugerir(v);
+        box.classList.toggle("hidden", !hits.length);
+        hits.forEach((x) => {
+          const b = document.createElement("button"); b.type = "button"; b.textContent = x.ico + " /" + x.cmd; b.title = x.ayuda;
+          b.onclick = () => { ta.value = "/" + x.cmd + (x.conArg ? " " : ""); box.classList.add("hidden"); if (x.conArg) ta.focus(); else $("composer").requestSubmit(); };
+          box.appendChild(b);
+        });
+        return;
+      }
       if (at >= 0 && !/\s/.test(v.slice(at))) {
         const q = normalizarId(v.slice(at + 1));
         const hits = state.chars.filter((c) => normalizarId(c.nombre).startsWith(q) || c.id.startsWith(q));
@@ -886,6 +1080,34 @@
     });
 
     $("btnBack").addEventListener("click", () => irLista());
+    $("btnHerr").addEventListener("click", () => toggleHerr());
+    $("herr").addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.id === "hInt") { const o = ["suave", "atrevida", "sinfreno"]; localStorage.setItem("amigas_intensidad", o[(o.indexOf(intensidad()) + 1) % 3]); pintarHerr(); toast("Intensidad: " + intensidad()); return; }
+      if (b.id === "hLargo") { const o = ["cortas", "normales", "largas"]; localStorage.setItem("amigas_largo", o[(o.indexOf(largo()) + 1) % 3]); pintarHerr(); toast("Respuestas: " + largo()); return; }
+      const cmd = b.dataset.cmd; if (!cmd) return;
+      const ta = $("cajaIn");
+      if (/ $/.test(cmd)) { ta.value = cmd; toggleHerr(false); ta.focus(); return; }
+      if (state.busy) { toast("Espera a que terminen de escribir."); return; }
+      toggleHerr(false);
+      ejecutarComando(Comandos.parse(cmd), cmd);
+    });
+    $("escenaFin").addEventListener("click", () => { ponerEscena(salaKey(), ""); sys("Escena terminada."); });
+    $("ajIntensidad").addEventListener("change", () => { localStorage.setItem("amigas_intensidad", $("ajIntensidad").value); pintarHerr(); });
+    $("ajLargo").addEventListener("change", () => { localStorage.setItem("amigas_largo", $("ajLargo").value); pintarHerr(); });
+    $("ajFijoAdd").addEventListener("click", () => { if (fijar($("ajFijoNuevo").value)) { $("ajFijoNuevo").value = ""; pintarFijos(); } });
+    $("ajImportarBtn").addEventListener("click", () => $("ajImportar").click());
+    $("ajImportar").addEventListener("change", async () => {
+      const f = $("ajImportar").files[0]; if (!f) return;
+      try {
+        if (f.size > 4e6) throw new Error("El archivo es muy grande.");
+        const n = importar(await f.text());
+        $("ajImpMsg").textContent = "Listo: " + n + " mensajes importados.";
+        pintarFijos(); $("ajRecuerdos").value = recuerdosAuto(); $("ajIntensidad").value = intensidad(); $("ajLargo").value = largo();
+        if (state.vista === "chat") renderThread(); else pintarLista();
+      } catch (e) { $("ajImpMsg").textContent = (e && e.message && e.message.length < 90) ? e.message : "No pude leer ese archivo."; }
+      $("ajImportar").value = "";
+    });
     $("btnAuto").addEventListener("click", toggleAuto);
     $("btnAutoPausa").addEventListener("click", () => { if (state.auto.paused) reanudarAuto(); else pausarAuto(false); });
     $("autoVel").addEventListener("change", () => { state.auto.vel = $("autoVel").value; });
@@ -917,7 +1139,7 @@
     $("ajResponden").addEventListener("change", () => localStorage.setItem("amigas_responden", $("ajResponden").value));
     $("ajRecGuardar").addEventListener("click", () => { localStorage.setItem("amigas_recuerdos", $("ajRecuerdos").value.trim()); $("ajRecMsg").textContent = "Guardado."; });
     $("ajRecBorrar").addEventListener("click", () => { if (!confirm("¿Borrar todos los recuerdos?")) return; localStorage.removeItem("amigas_recuerdos"); $("ajRecuerdos").value = ""; $("ajRecMsg").textContent = "Borrados."; });
-    $("ajRecAhora").addEventListener("click", async () => { $("ajRecMsg").textContent = "Resumiendo…"; const ok = await actualizarRecuerdos(true); $("ajRecuerdos").value = recuerdos(); $("ajRecMsg").textContent = ok ? "Listo." : "No se pudo ahora."; });
+    $("ajRecAhora").addEventListener("click", async () => { $("ajRecMsg").textContent = "Resumiendo…"; const ok = await actualizarRecuerdos(true); $("ajRecuerdos").value = recuerdosAuto(); $("ajRecMsg").textContent = ok ? "Listo." : "No se pudo ahora."; });
     $("ajNombre").addEventListener("change", () => localStorage.setItem(LS.nombre, $("ajNombre").value.trim() || "Alfredo"));
     $("ajVoz").addEventListener("change", () => {
       VOZ.setEnabled($("ajVoz").checked);

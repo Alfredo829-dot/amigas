@@ -37,7 +37,7 @@ const AI = {
   // Enfriamientos en memoria: evita golpear una llave/modelo que ya devolvió 429 (cuota por minuto).
   _frio: {},
   _giro: 0,
-  MODELOS_GROQ_RESPALDO: ["openai/gpt-oss-20b"],
+  MODELOS_GROQ_RESPALDO: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
   _enfriar(id, seg) { this._frio[id] = Date.now() + Math.max(3, Math.min(seg || 20, 90)) * 1000; },
   _libre(id) { return !(this._frio[id] && this._frio[id] > Date.now()); },
   saturado() { return Object.keys(this._frio).some((k) => k.indexOf("groq") === 0 && this._frio[k] > Date.now()); },
@@ -94,7 +94,8 @@ const AI = {
     } finally { clearTimeout(t); }
   },
 
-  armar(p, sistema, historial) {
+  armar(p, sistema, historial, opts) {
+    const MAX = Math.max(60, Math.min(400, (opts && opts.maxTokens) || 160));
     const prov = this.proveedores[p.provider];
     const modelo = (p.model || "").trim() || prov.modelo;
     if (p.provider === "gemini") {
@@ -106,7 +107,7 @@ const AI = {
           body: JSON.stringify({
             system_instruction: { parts: [{ text: sistema }] },
             contents: historial.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 1.0, maxOutputTokens: 160, thinkingConfig: /flash-lite/i.test(modelo) && !/2\.5/.test(modelo) ? { thinkingLevel: "minimal" } : undefined }
+            generationConfig: { temperature: 1.0, maxOutputTokens: MAX, thinkingConfig: /flash-lite/i.test(modelo) && !/2\.5/.test(modelo) ? { thinkingLevel: "minimal" } : undefined }
           })
         },
         nombre: prov.nombre,
@@ -119,34 +120,41 @@ const AI = {
       temperature: 1.0
     };
     if (p.provider === "pollinations") {
-      body.max_tokens = 160;
+      body.max_tokens = MAX;
       return { url: prov.url, init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, nombre: prov.nombre, modelo };
     }
     const headers = { "Content-Type": "application/json", Authorization: "Bearer " + p.apiKey };
     if (p.provider === "openrouter") {
-      body.max_tokens = 160;
+      body.max_tokens = MAX;
       headers["X-Title"] = "Las de siempre";
       headers["HTTP-Referer"] = (typeof location !== "undefined" && location.origin) || "https://alfredo829-dot.github.io";
     } else {
-      body.max_completion_tokens = 160;
+      body.max_completion_tokens = MAX;
       if (/qwen/i.test(modelo)) body.reasoning_effort = "none";
-      if (/gpt-oss/i.test(modelo)) { body.reasoning_effort = "low"; body.max_completion_tokens = 400; }
+      if (/gpt-oss/i.test(modelo)) { body.reasoning_effort = "low"; body.max_completion_tokens = MAX + 300; }
     }
     return { url: prov.url, init: { method: "POST", headers, body: JSON.stringify(body) }, nombre: prov.nombre, modelo };
   },
 
+  // Si el modelo se cortó por límite, recorta a la última frase completa (la burbuja siempre termina la idea).
+  _completa(t, cortado) {
+    if (!cortado || !t) return t;
+    const i = Math.max(t.lastIndexOf(". "), t.lastIndexOf("! "), t.lastIndexOf("? "), t.lastIndexOf("… "), t.lastIndexOf("."), t.lastIndexOf("!"), t.lastIndexOf("?"), t.lastIndexOf("…"));
+    return i > t.length * 0.4 ? t.slice(0, i + 1).trim() : t.replace(/[,;:\s]+\S*$/, "") + "…";
+  },
   extraer(provider, j) {
     if (provider === "gemini") {
       const c = (j && j.candidates || [])[0];
       const t = c && c.content && (c.content.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
-      return this.limpiar(t);
+      return this._completa(this.limpiar(t), c && c.finishReason === "MAX_TOKENS");
     }
     const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-    return this.limpiar(typeof t === "string" ? t : "");
+    const fin = j && j.choices && j.choices[0] && j.choices[0].finish_reason;
+    return this._completa(this.limpiar(typeof t === "string" ? t : ""), fin === "length");
   },
 
-  async una(p, sistema, historial) {
-    const req = this.armar(p, sistema, historial);
+  async una(p, sistema, historial, opts) {
+    const req = this.armar(p, sistema, historial, opts);
     const res = await this._fetch(req.url, req.init, p.provider === "pollinations" ? 40000 : 20000);
     if (!res.ok) {
       const err = this._errorHTTP(req.nombre, res.status, p.provider);
@@ -161,14 +169,24 @@ const AI = {
     return { texto: txt.slice(0, 1200), via: p.provider, modelo: req.modelo };
   },
 
-  async chat(sistema, historial) {
-    const plan = this.plan();
+  _proximoLibre() {
+    const ahora = Date.now(); let min = Infinity;
+    Object.keys(this._frio).forEach((k) => { if (k.indexOf("groq") === 0 && this._frio[k] > ahora) min = Math.min(min, this._frio[k] - ahora); });
+    return min;
+  },
+  async chat(sistema, historial, opts) {
+    let plan = this.plan();
+    // Cola de cuota: si Groq está en enfriamiento corto, espera en vez de bajar a un proveedor peor.
+    if (!plan.some((p) => p.provider === "groq") && this.leerClaves().groq) {
+      const ms = this._proximoLibre();
+      if (ms <= 9000) { await new Promise((r) => setTimeout(r, ms + 150)); plan = this.plan(); }
+    }
     if (!plan.length) throw new Error("Estoy tomando aire, dame unos segundos y reintenta.");
     let ultimo = null, intentos = 0;
     for (const p of plan) {
-      if (++intentos > 6) break;
+      if (++intentos > 8) break;
       try {
-        return await this.una(p, sistema, historial);
+        return await this.una(p, sistema, historial, opts);
       } catch (e) {
         ultimo = e;
         const msg = String(e && e.message || "");

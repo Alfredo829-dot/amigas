@@ -179,3 +179,22 @@ button, .chip, .fila-chat { -webkit-tap-highlight-color: transparent; touch-acti
   .msg.typing .dots-type i { opacity: .7; }
   * { scroll-behavior: auto !important; }
 }
+
+/* v16: herramientas, escena, recuerdos fijados */
+#btnHerr { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #2a3942; color: var(--text); font-size: 22px; flex-shrink: 0; }
+#btnHerr.on { background: var(--accent); color: #fff; }
+#herr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; background: var(--header); border-top: 1px solid var(--line); position: sticky; bottom: calc(60px + var(--safe)); z-index: 19; }
+#herr button { min-height: 48px; border: 1px solid var(--line); background: var(--card); border-radius: 14px; font-size: 14px; padding: 6px 4px; }
+#escenaBar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: #2a1824; border-bottom: 1px solid #5a2438; color: #ffc4d3; font-size: 13.5px; position: sticky; top: 60px; z-index: 18; }
+#escenaBar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#escenaBar button { width: 36px; height: 36px; border: 0; background: transparent; color: inherit; border-radius: 10px; }
+body.en-lista #escenaBar, body.en-lista #herr { display: none !important; }
+.fijo { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.fijo span { flex: 1; }
+.fijo button { width: 36px; height: 36px; border: 0; background: transparent; color: var(--muted); border-radius: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  #herr:not(.hidden) { animation: subeHerr .18s cubic-bezier(.2,.8,.3,1) both; }
+  #herr button, #btnHerr { transition: transform .12s ease, background-color .15s; }
+  #herr button:active, #btnHerr:active { transform: scale(.94); }
+}
+@keyframes subeHerr { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

@@ -58,11 +58,24 @@
     </select>
     <span class="resta" id="autoResta"></span>
   </div>
+  <div id="escenaBar" class="hidden"><span id="escenaTxt"></span><button type="button" id="escenaFin" aria-label="Terminar escena">✕</button></div>
   <div id="lista" hidden></div>
   <div id="chips" aria-label="Amigas"></div>
   <div id="thread" aria-live="polite"></div>
   <div id="menciones" class="hidden"></div>
+  <div id="herr" class="hidden" role="menu" aria-label="Herramientas">
+    <button type="button" data-cmd="/escena ">🎬 Escena</button>
+    <button type="button" data-cmd="/reto">🎲 Reto</button>
+    <button type="button" data-cmd="/verdad">❓ Verdad</button>
+    <button type="button" data-cmd="/confesion">🤫 Confesión</button>
+    <button type="button" data-cmd="/otra">↻ Otra vez</button>
+    <button type="button" data-cmd="/recuerda ">📌 Fijar recuerdo</button>
+    <button type="button" id="hInt">🔥 atrevida</button>
+    <button type="button" id="hLargo">📏 normales</button>
+    <button type="button" data-cmd="/ayuda">❔ Ayuda</button>
+  </div>
   <form id="composer" autocomplete="off">
+    <button type="button" id="btnHerr" aria-label="Herramientas" aria-haspopup="menu">＋</button>
     <textarea id="cajaIn" rows="1" placeholder="Mensaje" enterkeyhint="send" aria-label="Mensaje"></textarea>
     <button type="submit" id="btnSend" aria-label="Enviar">➤</button>
   </form>
@@ -111,6 +124,12 @@
     <label class="fila">Responden
       <select id="ajResponden"><option value="todas">Todas</option><option value="algunas">Algunas (1 a 3)</option></select>
     </label>
+    <label class="fila">Intensidad
+      <select id="ajIntensidad"><option value="suave">Suave</option><option value="atrevida">Atrevida</option><option value="sinfreno">Sin freno (barrio, vulgar)</option></select>
+    </label>
+    <label class="fila">Largo de respuestas
+      <select id="ajLargo"><option value="cortas">Cortas</option><option value="normales">Normales</option><option value="largas">Largas</option></select>
+    </label>
     <h3 style="margin-top:14px">Tu nombre en el grupo</h3>
     <label class="fila">Cómo te dicen
       <input id="ajNombre" value="Alfredo" maxlength="24">
@@ -123,7 +142,11 @@
     <button type="button" class="btn ghost" id="ajResetChars" style="margin-top:8px">Volver a las de fábrica</button>
   </div>
   <div class="bloque">
-    <h3>Recuerdos compartidos</h3>
+    <h3>Recuerdos fijados</h3>
+    <p class="hint">Nunca se borran solos. También con /recuerda en el chat.</p>
+    <div id="ajFijos"></div>
+    <div class="av-fila" style="margin-top:8px"><input id="ajFijoNuevo" class="field" style="margin:0" maxlength="140" placeholder="Ej: le encanta el mezcal"><button type="button" class="btn" id="ajFijoAdd">Fijar</button></div>
+    <h3 style="margin-top:16px">Recuerdos automáticos</h3>
     <p class="hint">Lo que las amigas recuerdan de ustedes. Se actualiza solo cada pocos mensajes. Puedes editarlo.</p>
     <textarea id="ajRecuerdos" class="field" rows="7" style="resize:vertical"></textarea>
     <button type="button" class="btn ghost" id="ajRecAhora">Actualizar ahora</button>
@@ -137,13 +160,17 @@
     <p class="hint" id="ajChatActual">Este chat: el grupo.</p>
     <button type="button" class="btn ghost" id="ajExportarEste">Exportar este chat</button>
     <button type="button" class="btn danger" id="ajBorrarEste" style="margin-top:8px">Borrar este chat</button>
-    <button type="button" class="btn ghost" id="ajExportar" style="margin-top:8px">Exportar todos los chats</button>
+    <button type="button" class="btn ghost" id="ajExportar" style="margin-top:8px">Exportar respaldo completo</button>
+    <button type="button" class="btn ghost" id="ajImportarBtn" style="margin-top:8px">Importar respaldo</button>
+    <input type="file" id="ajImportar" accept="application/json,.json" hidden>
+    <p class="hint" id="ajImpMsg"></p>
     <button type="button" class="btn danger" id="ajBorrar" style="margin-top:8px">Borrar todo el historial</button>
     <button type="button" class="btn ghost" id="ajSalir" style="margin-top:8px">Cerrar sesión en este teléfono</button>
   </div>
 </section>
 
 <script src="js/filtros.js"></script>
+<script src="js/comandos.js"></script>
 <script src="js/chars.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/ai.js"></script>

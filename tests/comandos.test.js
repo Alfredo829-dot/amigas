@@ -1,0 +1,14 @@
+const assert = require("assert");
+const C = require("../js/comandos.js");
+assert.deepStrictEqual(C.parse("/escena terraza de noche"), { cmd: "escena", arg: "terraza de noche" });
+assert.deepStrictEqual(C.parse("  /Confesión "), { cmd: "confesion", arg: "" });
+assert.deepStrictEqual(C.parse("/RETO @Luna"), { cmd: "reto", arg: "@Luna" });
+assert.strictEqual(C.parse("hola /reto"), null);
+assert.strictEqual(C.parse("/xyz").cmd, "desconocido");
+assert.strictEqual(C.normIntensidad("sin freno"), "sinfreno");
+assert.strictEqual(C.normIntensidad("Suave"), "suave");
+assert.strictEqual(C.normIntensidad("nada"), null);
+assert.strictEqual(C.normLargo("LARGAS"), "largas");
+assert.deepStrictEqual(C.sugerir("/re").map((x) => x.cmd), ["reto", "recuerda"]);
+assert.ok(C.instruccion("reto", "", "Alfredo").includes("nada de verse en persona"));
+console.log("comandos OK");
