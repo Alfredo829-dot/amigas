@@ -12,6 +12,8 @@ const casos = [
   ["imagínate la terraza. Te espero con una chela.", "imagínate la terraza. Te espero con una chela."],
   ["jaja nos vemos al rato", "DROP"],
   ["yo llamo al taxi y te juro", "DROP"],
+  ["hm veamos tú tú tú tú", "hm veamos tú"],
+  ["no no qué oso", "no no qué oso"],
   ["abrígate pa que nos quemes bien cuando llegues 🔥", "DROP"],
   ["imagínate que cuando llegues te recibo con mezcal", "imagínate que cuando llegues te recibo con mezcal"],
   ["tú contame qué onda", "tú cuéntame qué onda"],

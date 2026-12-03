@@ -54,6 +54,7 @@
         return m[0] === m[0].toUpperCase() && m[0] !== m[0].toLowerCase() && r ? r[0].toUpperCase() + r.slice(1) : r;
       });
       out = out.replace(RE_INSULTO_A_EL, "wey");
+      out = out.replace(/(?<![\p{L}])(\p{L}+)(?:\s+\1(?![\p{L}])){2,}/giu, "$1");
       out = out.replace(/,\s*(?=\p{Extended_Pictographic}|$)/gu, " ");
       return out.replace(/\s{2,}/g, " ").replace(/\s+([,.!?…])/g, "$1").trim();
     }).filter(Boolean);
