@@ -45,10 +45,10 @@ button { cursor: pointer; }
 #app { min-height: 100dvh; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; background: var(--bg); }
 #app > header { position: sticky; top: 0; z-index: 20; background: var(--header); border-bottom: 1px solid var(--line); padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px 10px; display: flex; align-items: center; gap: 8px; min-height: 60px; }
 .avatares { display: flex; padding-right: 8px; }
-.avatares img, .avatares svg, .avatar-img { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--header); margin-left: -8px; background: #333; }
+.avatares img, .avatares svg, .avatar-img { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--header); margin-left: -12px; background: #333; }
 .avatares :first-child { margin-left: 0; }
 .titulo { flex: 1; min-width: 0; }
-.titulo strong { display: block; font-size: 17px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+.titulo strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
 .titulo span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icono { width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font-size: 18px; flex-shrink: 0; }
 .icono:active, .icono.on { background: #2a3942; }

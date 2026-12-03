@@ -11,6 +11,7 @@ const casos = [
   ["si estuvieras aquí te espero con vino", "si estuvieras aquí te espero con vino"],
   ["imagínate la terraza. Te espero con una chela.", "imagínate la terraza. Te espero con una chela."],
   ["jaja nos vemos al rato", "DROP"],
+  ["yo llamo al taxi y te juro", "DROP"],
   ["tú contame qué onda", "tú cuéntame qué onda"],
   ["mandame foto, vos sos un chido", "mándame foto, tú eres un chido"],
   ["estuvo a punto de volarwe alvy", "estuvo a punto de volarte alv"],
