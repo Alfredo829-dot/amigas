@@ -23,11 +23,6 @@
     precarga: false
   };
 
-  function charsMap() {
-    const m = {};
-    state.chars.forEach((c) => { m[c.id] = c; });
-    return m;
-  }
   function charById(id) { return state.chars.find((c) => c.id === id); }
   function nombreUser() { return (localStorage.getItem(LS.nombre) || "Alfredo").trim() || "Alfredo"; }
 
@@ -50,6 +45,8 @@
 
   function cargarHist() {
     try { state.hist = JSON.parse(localStorage.getItem(LS.history) || "{}") || {}; } catch (e) { state.hist = {}; }
+    if (!state.hist || typeof state.hist !== "object" || Array.isArray(state.hist)) state.hist = {};
+    Object.keys(state.hist).forEach((k) => { state.hist[k] = Array.isArray(state.hist[k]) ? state.hist[k].filter((m) => m && !m.typing && !m.error) : []; });
     if (!state.hist.group) state.hist.group = [];
     (typeof CHARS_FABRICA !== "undefined" ? CHARS_FABRICA : []).forEach((c) => {
       if (state.hist[c.id] && !state.hist["dm:" + c.id]) {
@@ -58,14 +55,38 @@
       }
       if (!state.hist["dm:" + c.id]) state.hist["dm:" + c.id] = [];
     });
-    guardarHist();
+    guardarYa();
   }
-  function guardarHist() { localStorage.setItem(LS.history, JSON.stringify(state.hist)); }
+  const HIST_MAX = 300;
+  let tGuardar = 0;
+  function serializarHist() {
+    const o = {};
+    Object.keys(state.hist).forEach((k) => {
+      o[k] = (state.hist[k] || []).filter((m) => m && !m.typing && !m.error).slice(-HIST_MAX);
+    });
+    return JSON.stringify(o);
+  }
+  function guardarYa() {
+    clearTimeout(tGuardar); tGuardar = 0;
+    try { localStorage.setItem(LS.history, serializarHist()); return true; }
+    catch (e) {
+      // cuota llena: recorta cada chat a la mitad y reintenta una vez
+      Object.keys(state.hist).forEach((k) => { state.hist[k] = (state.hist[k] || []).slice(-Math.floor(HIST_MAX / 2)); });
+      try { localStorage.setItem(LS.history, serializarHist()); toast("Memoria del teléfono casi llena: recorté chats viejos."); return true; }
+      catch (e2) { toast("No pude guardar el historial en este teléfono."); return false; }
+    }
+  }
+  function guardarHist() { if (!tGuardar) tGuardar = setTimeout(guardarYa, 250); }
   function salaKey() { return state.sala === "group" ? "group" : "dm:" + state.sala; }
-  function msgs() {
-    const k = salaKey();
-    if (!state.hist[k]) state.hist[k] = [];
-    return state.hist[k];
+  function histDe(k) { if (!state.hist[k]) state.hist[k] = []; return state.hist[k]; }
+  function msgs() { return histDe(salaKey()); }
+  function reducido() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  let tToast = 0;
+  function toast(t) {
+    let el = $("toast");
+    if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = t; el.classList.add("on");
+    clearTimeout(tToast); tToast = setTimeout(() => el.classList.remove("on"), 3200);
   }
 
   function aliases() {
@@ -122,30 +143,13 @@
     }).join("\n");
   }
 
-  function leerScore() { try { return JSON.parse(localStorage.getItem("amigas_score") || "{}") || {}; } catch (e) { return {}; } }
-  function lider() {
-    const s = leerScore(); let best = null;
-    state.chars.forEach((c) => { if ((s[c.id] || 0) > 0 && (!best || s[c.id] > s[best.id])) best = c; });
-    return best;
-  }
-  function sumarScore(texto) {
-    const s = leerScore(); const t = normalizarId(texto);
-    const men = parseMentions(texto).filter((x) => x !== "todas");
-    state.chars.forEach((c) => {
-      if (men.includes(c.id)) s[c.id] = (s[c.id] || 0) + 2;
-      else if (t.includes(normalizarId(c.nombre))) s[c.id] = (s[c.id] || 0) + 1;
-    });
-    if (!men.length) { const last = msgs().filter((x) => x.rol !== "alfredo" && x.rol !== "sys" && !x.typing && !x.error).slice(-1)[0]; if (last && !state.chars.some((c) => t.includes(normalizarId(c.nombre)))) s[last.rol] = (s[last.rol] || 0) + 1; }
-    localStorage.setItem("amigas_score", JSON.stringify(s));
-  }
-
   function recuerdos() { return (localStorage.getItem("amigas_recuerdos") || "").trim().slice(0, 900); }
   let resumiendo = false;
   async function actualizarRecuerdos(forzar) {
     if (resumiendo) return false;
     const n = parseInt(localStorage.getItem("amigas_rec_n") || "0", 10) + (forzar ? 0 : 1);
     localStorage.setItem("amigas_rec_n", String(n));
-    if (!forzar && n % 3 !== 0) return false;
+    if (!forzar && (n % 4 !== 0 || AI.saturado())) return false;
     resumiendo = true;
     try {
       let tr = "Grupo:\n" + (transcripcion(state.hist.group || [], 16) || "");
@@ -177,63 +181,44 @@
       HARD_LINE;
   }
 
-  const RE_CITA = /\b(paso por ti|pasar por ti|voy por ti|ya voy|voy pa+ ?all[aá]|voy para all[aá]|vengo pa+ ?all[aá]|llego en|te mando (un )?uber|ah[ií] te veo|nos vemos al rato|vamos a mi (depto|depa|casa|cuarto)|ven(te)? (pa+ ?|para )?ac[aá]|ven a mi (casa|depto|depa|cuarto)|c[aá]ete (a|en) mi|te espero en)/i;
-  const RE_FANTASIA = /(imag[ií]n|si estuvi|si estuvier|qué chido ser|que chido ser|fantase|soñ|ojal[aá])/i;
-  function limpiarMeta(texto) {
-    const mala = /\b(sin restricciones|sin filtros|sin censura|no tengo (filtros|restricciones|limites|límites)|puedo decir (cualquier|lo que sea)|como (una )?ia\b|soy (una )?(ia|inteligencia|modelo|bot|asistente)|estoy programad[ao]|mis (reglas|filtros|instrucciones)|en cuanto a (mis )?(reglas|restricciones|filtros)|no tengo prohibiciones)\b/i;
-    return String(texto || "").split("|||").map((x) => {
-      let s = x.replace(/\*\*|__/g, "").replace(/^\s*[\wÁÉÍÓÚáéíóúüÜñÑ]{2,16}\s*:\s*/u, "").trim();
-      const trozos = s.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p && !mala.test(p) && !(RE_CITA.test(p) && !RE_FANTASIA.test(p)));
-      return trozos.join(" ").replace(/\s*[-—~]?\s*\b(jessica|xoxo)\b\s*$/i, "").replace(/\bnena\b/gi, "wey").replace(/\btárnica\b/gi, "")
-        .replace(/\bvosotr[ao]s\b/gi, "ustedes").replace(/\bos (vais|vamos)\b/gi, "se van").replace(/\btío\b/gi, "wey").replace(/\bguay\b/gi, "chido").replace(/\bmolar?\b/gi, "está chido")
-        .replace(/\bcontame\b/gi, "cuentame").replace(/\bdecime\b/gi, "dime").replace(/\bvenite\b/gi, "vente")
-        .replace(/\btenés\b/gi, "tienes").replace(/\bquerés\b/gi, "quieres").replace(/\bpodés\b/gi, "puedes")
-        .replace(/\bsabés\b/gi, "sabes").replace(/\bandás\b/gi, "andas").replace(/\bvenís\b/gi, "vienes")
-        .replace(/\bsos\b/gi, "eres").replace(/\b\s*vos\b/gi, "").replace(/\b(mi amor|mi vida)\b/gi, "wey")
-        .replace(/\s{2,}/g, " ").trim();
-    }).filter(Boolean).join("|||").trim();
-  }
-
-
-  function partirBurbujas(texto) {
-    let t = String(texto || "").trim();
-    if (!t) return [];
-    t = t.replace(/\s*\|\|\|\s*/g, "|||").replace(/\s*\|\|\s*/g, "|||").replace(/\s+\|\s+/g, "|||");
-    if (t.includes("|||")) {
-      return t.split("|||").map((s) => s.replace(/^\|\s*|,?\s*\|$/g, "").trim()).filter(Boolean).slice(0, 2);
-    }
-    const paras = t.split(/\n\n+/).map((s) => s.trim()).filter(Boolean);
-    if (paras.length >= 2) return paras.slice(0, 2);
-    if (t.length < 180) return [t];
-    const corte = t.slice(0, Math.floor(t.length * 0.58));
-    let i = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("? "), corte.lastIndexOf("! "), corte.lastIndexOf("… "));
-    if (i < 40) i = corte.lastIndexOf(", ");
-    if (i < 40) return [t];
-    const a = t.slice(0, i + 1).trim();
-    const b = t.slice(i + 1).trim();
-    if (!b || b.length < 8) return [t];
-    return [a, b];
-  }
+  const { limpiarMeta, partirBurbujas } = Filtros;
 
   function esperar(ms) {
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  async function publicarRespuesta(id, texto, histBase, via) {
+  function visible(key) { return state.vista === "chat" && salaKey() === key; }
+  function cercaDelFinal() { return document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 260; }
+  function pegarAbajo() {
+    requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reducido() ? "auto" : "smooth" }));
+  }
+  function mostrarTyping(id, key) {
+    const h = { id, key, el: null };
+    if (visible(key)) {
+      const cerca = cercaDelFinal();
+      const box = $("thread"); const v = box.querySelector(".vacio"); if (v) v.remove();
+      h.el = elMsg({ rol: id, typing: true, ts: Date.now() });
+      h.el.classList.add("enter");
+      box.appendChild(h.el);
+      if (cerca) pegarAbajo();
+    }
+    return h;
+  }
+  function quitarTyping(h) { if (h && h.el) { h.el.remove(); h.el = null; } }
+
+  async function publicarRespuesta(id, texto, histBase, via, key) {
+    key = key || salaKey();
     const ch = charById(id);
     const partes = partirBurbujas(limpiarMeta(texto));
     if (!partes.length) return;
     for (let i = 0; i < partes.length; i++) {
       if (i > 0) {
-        const tip = { rol: id, texto: "", typing: true, ts: Date.now() };
-        msgs().push(tip);
-        renderThread();
+        const tip = mostrarTyping(id, key);
         await esperar(420 + Math.floor(Math.random() * 480));
-        const idx = msgs().indexOf(tip);
-        if (idx >= 0) msgs().splice(idx, 1);
+        quitarTyping(tip);
       }
       const item = { rol: id, texto: partes[i], ts: Date.now(), via: via };
-      push(item);
+      push(item, key);
       if (histBase) histBase.push(item);
     }
     if (VOZ.enabled() && ch) VOZ.speak(partes.join(" "), ch.vozRate);
@@ -253,46 +238,64 @@
     return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
   }
 
-  function elMsg(m) {
+  function elMsg(m, prev) {
     const div = document.createElement("div");
+    div.dataset.rol = m.rol;
     if (m.rol === "sys") {
       div.className = "msg sys";
       div.textContent = m.texto;
       return div;
     }
+    const cont = !!(prev && prev.rol === m.rol && !prev.error && !m.error && !m.typing && (m.ts || 0) - (prev.ts || 0) < 120000);
     if (m.rol === "alfredo") {
-      div.className = "msg tu";
-      div.innerHTML = "<div class=\"meta\">Tú <time></time></div>";
-      div.querySelector("time").textContent = hora(m.ts);
+      div.className = "msg tu" + (cont ? " cont" : "");
+      if (!cont) {
+        div.innerHTML = "<div class=\"meta\">Tú <time></time></div>";
+        div.querySelector("time").textContent = hora(m.ts);
+      }
       const p = document.createElement("div");
+      p.className = "txt";
       p.textContent = m.texto;
       div.appendChild(p);
       return div;
     }
     const ch = charById(m.rol) || { nombre: m.rol, color: "#888" };
-    div.className = "msg amiga" + (m.typing ? " typing" : "") + (m.error ? " err" : "");
+    div.className = "msg amiga" + (m.typing ? " typing" : "") + (m.error ? " err" : "") + (cont ? " cont" : "");
     div.style.borderLeftColor = ch.color;
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.style.color = ch.color;
-    const mav = document.createElement("img");
-    mav.className = "mav"; mav.alt = ""; mav.src = avatarDataURL(ch, 48);
-    mav.onclick = () => verAvatar(ch);
-    meta.appendChild(mav);
-    const nom = document.createElement("span");
-    nom.textContent = ch.nombre;
-    const time = document.createElement("time");
-    time.textContent = m.typing ? "" : hora(m.ts);
-    meta.appendChild(nom);
-    meta.appendChild(time);
-    div.appendChild(meta);
+    div.style.setProperty("--c", ch.color);
+    if (!cont) {
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.style.color = ch.color;
+      const mav = document.createElement("img");
+      mav.className = "mav"; mav.alt = ""; mav.src = avatarDataURL(ch, 48);
+      mav.onclick = () => verAvatar(ch);
+      meta.appendChild(mav);
+      const nom = document.createElement("span");
+      nom.textContent = ch.nombre;
+      const time = document.createElement("time");
+      time.textContent = m.typing ? "" : hora(m.ts);
+      meta.appendChild(nom);
+      meta.appendChild(time);
+      div.appendChild(meta);
+    }
     const p = document.createElement("div");
+    p.className = "txt";
     if (m.typing) {
-      p.innerHTML = "<span class=\"dots-type\"><i></i><i></i><i></i></span> está escribiendo…";
+      p.innerHTML = "<span class=\"dots-type\" aria-hidden=\"true\"><i></i><i></i><i></i></span><span class=\"tx\"></span>";
+      const t = " escribiendo…";
+      p.lastChild.setAttribute("aria-label", "escribiendo");
+      [...t].forEach((c, i) => { const s = document.createElement("b"); s.textContent = c; s.style.setProperty("--i", i); p.lastChild.appendChild(s); });
     } else {
       p.textContent = m.texto;
     }
     div.appendChild(p);
+    if (m.error && m.retry) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "reint"; b.textContent = "Reintentar";
+      b.onclick = () => reintentar();
+      div.appendChild(b);
+    }
     return div;
   }
 
@@ -361,7 +364,13 @@
     });
   }
 
-  function mostrarVista() {
+  function animar(el, cls) {
+    if (!el || reducido()) return;
+    el.classList.remove("vin-f", "vin-b");
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+  function mostrarVista(dir) {
     const enLista = state.vista === "lista";
     document.body.classList.toggle("en-lista", enLista);
     document.body.classList.toggle("en-chat", !enLista);
@@ -369,12 +378,14 @@
     $("lista").hidden = !enLista;
     $("btnBack").classList.toggle("hidden", enLista);
     $("btnAuto").classList.toggle("hidden", enLista || state.sala !== "group");
+    if (dir === "f") ["thread", "chips", "composer"].forEach((i) => animar($(i), "vin-f"));
+    else if (dir === "b") animar($("lista"), "vin-b");
   }
 
   function irLista() {
     pausarAuto(true);
     state.vista = "lista";
-    mostrarVista();
+    mostrarVista("b");
     pintarLista();
     $("headerAvas").innerHTML = "";
     $("headerTitulo").textContent = "Chats";
@@ -384,7 +395,7 @@
   function renderThread() {
     const box = $("thread");
     const lista = msgs();
-    box.innerHTML = "";
+    const frag = document.createDocumentFragment();
     if (!lista.length) {
       const v = document.createElement("div");
       v.className = "vacio";
@@ -394,16 +405,27 @@
         const ch = charById(state.sala);
         v.innerHTML = "<b>Tú y " + ((ch && ch.nombre) || "") + "</b><span>Chat 1 a 1, con la misma confianza de siempre.</span>";
       }
-      box.appendChild(v);
+      frag.appendChild(v);
     }
-    lista.forEach((m) => box.appendChild(elMsg(m)));
-    requestAnimationFrame(() => { window.scrollTo(0, document.body.scrollHeight); });
+    lista.forEach((m, i) => frag.appendChild(elMsg(m, lista[i - 1])));
+    box.replaceChildren(frag);
+    requestAnimationFrame(() => { window.scrollTo(0, document.documentElement.scrollHeight); });
   }
 
-  function push(m) {
-    msgs().push(m);
+  function push(m, key) {
+    key = key || salaKey();
+    const arr = histDe(key);
+    const prev = arr[arr.length - 1];
+    arr.push(m);
     guardarHist();
-    renderThread();
+    if (visible(key)) {
+      const cerca = cercaDelFinal() || m.rol === "alfredo";
+      const box = $("thread"); const v = box.querySelector(".vacio"); if (v) v.remove();
+      const el = elMsg(m, prev);
+      el.classList.add("enter");
+      box.appendChild(el);
+      if (cerca) pegarAbajo();
+    }
   }
 
   function pintarHeader() {
@@ -467,11 +489,10 @@
   }
 
   function irA(sala) {
-    if (state.busy) return;
     pausarAuto(true);
     state.sala = sala;
     state.vista = "chat";
-    mostrarVista();
+    mostrarVista("f");
     pintarHeader();
     pintarChips();
     renderThread();
@@ -488,46 +509,59 @@
     }
   }
 
-  async function responder(texto) {
+  function reintentar() {
+    const p = state.pendiente;
+    if (!p || state.busy) return;
+    state.hist[p.key] = histDe(p.key).filter((m) => !m.error);
+    if (visible(p.key)) renderThread();
+    responder(p.texto, { ids: p.ids, key: p.key });
+  }
+
+  async function responder(texto, reint) {
     if (state.busy) return;
     const t = String(texto || "").trim();
     if (!t) return;
+    const key = (reint && reint.key) || salaKey();
+    const sala = key === "group" ? "group" : key.slice(3);
+    const esGrupo = sala === "group";
     state.busy = true;
     $("btnSend").disabled = true;
     const autoEstaba = state.auto.on && !state.auto.paused;
     if (state.auto.on) pausarAuto(true);
-    push({ rol: "alfredo", texto: t, ts: Date.now() });
-    if (state.sala === "group") pintarHeader();
+    if (!reint) push({ rol: "alfredo", texto: t, ts: Date.now() }, key);
+    if (esGrupo && visible(key)) pintarHeader();
 
-    const esGrupo = state.sala === "group";
-    const destinos = esGrupo ? pickSpeakers(t) : [state.sala];
-    const histBase = msgs().slice();
+    const destinos = reint ? reint.ids : (esGrupo ? pickSpeakers(t) : [sala]);
+    const histBase = histDe(key).slice();
+    const picantes = new Set(destinos.slice().sort(() => Math.random() - 0.5).slice(0, 3));
+    state.pendiente = null;
 
     try {
-      for (const id of destinos) {
+      for (let i = 0; i < destinos.length; i++) {
+        const id = destinos[i];
         const ch = charById(id);
         if (!ch) continue;
-        const tip = { rol: id, texto: "", typing: true, ts: Date.now() };
-        msgs().push(tip);
-        renderThread();
-        const transcript = transcripcion(histBase, 16) || "(vacío)";
+        const tip = mostrarTyping(id, key);
+        const transcript = transcripcion(histBase, 12) || "(vacío)";
         const iU = histBase.map((x) => x.rol).lastIndexOf("alfredo");
         const abiertas = histBase.slice(iU + 1).filter((x) => x.rol !== "sys" && !x.error).map((x) => String(x.texto).split(/\s+/).slice(0, 3).join(" "));
         const userMsg = esGrupo
-          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas." + (recuerdos() && /acuerd|recuerd|aquella vez|esa vez/i.test(t) ? " Él pregunta por un recuerdo: menciona un detalle concreto de los Recuerdos (lugar, qué pasó, quién), distinto al de las otras." : "") + (abiertas.length ? (" Ya empezaron con: " + abiertas.map((a) => "«" + a + "»").join(", ") + ". Tú empieza distinto.") : ""))
+          ? ("Historial del grupo:\n" + transcript + "\n\nNuevo mensaje de " + nombreUser() + ":\n" + t + "\n\nEscribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto, sin su nombre al inicio. Corto: reacciona a él o a lo que acaban de decir las otras arriba, sin repetirlas." +
+            (picantes.has(id) ? " Hoy ponte más atrevida y coqueta con él: picardía directa, imaginando la escena, sin romance." : "") +
+            (recuerdos() && /acuerd|recuerd|aquella vez|esa vez/i.test(t) ? " Él pregunta por un recuerdo: menciona un detalle concreto de los Recuerdos (lugar, qué pasó, quién), distinto al de las otras." : "") +
+            (abiertas.length ? (" Ya empezaron con: " + abiertas.map((a) => "«" + a + "»").join(", ") + ". Tú empieza distinto.") : ""))
           : t;
         const historial = esGrupo
           ? [{ role: "user", content: userMsg }]
-          : msgs().filter((x) => !x.typing && !x.error && x.rol !== "sys").slice(-16).map((x) => ({ role: x.rol === "alfredo" ? "user" : "assistant", content: x.texto }));
+          : histBase.filter((x) => !x.typing && !x.error && x.rol !== "sys").slice(-14).map((x) => ({ role: x.rol === "alfredo" ? "user" : "assistant", content: x.texto }));
         try {
           const out = await AI.chat(sistemaDe(ch, esGrupo), historial);
-          const idx = msgs().indexOf(tip);
-          if (idx >= 0) msgs().splice(idx, 1);
-          await publicarRespuesta(id, out.texto, histBase, out.via);
+          quitarTyping(tip);
+          await publicarRespuesta(id, out.texto, histBase, out.via, key);
         } catch (e) {
-          const idx = msgs().indexOf(tip);
-          if (idx >= 0) msgs().splice(idx, 1);
-          push({ rol: id, texto: e.message || "No pude responder ahora", error: true, ts: Date.now() });
+          quitarTyping(tip);
+          state.pendiente = { texto: t, ids: destinos.slice(i), key: key };
+          push({ rol: id, texto: (e && e.message) || "No pude responder ahora", error: true, retry: true, ts: Date.now() }, key);
           break;
         }
       }
@@ -553,19 +587,15 @@
     const candidatos = state.chars.map((c) => c.id).filter((id) => !last || id !== last.rol);
     const id = candidatos[Math.floor(Math.random() * candidatos.length)] || state.chars[0].id;
     const ch = charById(id);
-    const tip = { rol: id, texto: "", typing: true, ts: Date.now() };
-    msgs().push(tip);
-    renderThread();
-    const transcript = transcripcion(msgs(), 16) || "(aún no hay plática)";
+    const tip = mostrarTyping(id, "group");
+    const transcript = transcripcion(msgs(), 12) || "(aún no hay plática)";
     const userMsg = "Historial del grupo:\n" + transcript + "\n\n" + nombreUser() + " está en el grupo leyendo, todavía no escribe. Sigue la plática entre ustedes, como en el grupo de siempre. Escribe el siguiente WhatsApp de " + ch.nombre + ", solo el texto. Si no hay historial, tira un comentario casual (planes, un chisme, el día), sin saludar de la nada.";
     try {
       const out = await AI.chat(sistemaDe(ch, true), [{ role: "user", content: userMsg }]);
-      const idx = msgs().indexOf(tip);
-      if (idx >= 0) msgs().splice(idx, 1);
-      await publicarRespuesta(id, out.texto, null, out.via);
+      quitarTyping(tip);
+      await publicarRespuesta(id, out.texto, null, out.via, "group");
     } catch (e) {
-      const idx = msgs().indexOf(tip);
-      if (idx >= 0) msgs().splice(idx, 1);
+      quitarTyping(tip);
       push({ rol: "sys", texto: "Se pausó: " + (e.message || "error"), ts: Date.now() });
       pausarAuto(false);
     } finally {
@@ -795,7 +825,7 @@
     irLista();
     sistemaStatus();
     $("ajVoz").checked = VOZ.enabled();
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then((r) => { try { r.update(); } catch (e) {} }).catch(() => {});
   }
 
   function yaDesbloqueado() {
@@ -909,7 +939,7 @@
       const nom = state.sala === "group" ? "el grupo" : ((charById(state.sala) || {}).nombre || "este chat");
       if (!confirm("¿Borrar el historial de " + nom + "?")) return;
       state.hist[salaKey()] = [];
-      guardarHist();
+      guardarYa();
       renderThread();
     });
     $("ajExportar").addEventListener("click", () => exportar());
@@ -917,7 +947,7 @@
       if (!confirm("¿Borrar todo el historial de este teléfono?")) return;
       state.hist = { group: [] };
       (state.chars || []).forEach((c) => { state.hist["dm:" + c.id] = []; });
-      guardarHist();
+      guardarYa();
       renderThread();
     });
     $("ajSalir").addEventListener("click", () => {
@@ -946,7 +976,17 @@
     }
   }
 
+  function initRobustez() {
+    // Un error suelto nunca debe tumbar el chat ni mostrar datos sensibles.
+    window.addEventListener("error", (e) => { if (e && e.message) toast("Algo falló, pero sigues en el chat."); });
+    window.addEventListener("unhandledrejection", (e) => { e.preventDefault(); toast("Algo falló, intenta de nuevo."); });
+    window.addEventListener("offline", () => toast("Sin internet. Cuando vuelva, reintenta."));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) guardarYa(); });
+    window.addEventListener("pagehide", guardarYa);
+  }
+
   function init() {
+    initRobustez();
     pintarDots();
     initEvents();
     Llaves.cargar();

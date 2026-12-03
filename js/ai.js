@@ -34,6 +34,14 @@ const AI = {
   proveedor() { return localStorage.getItem("amigas_provider") || "groq"; },
   modelo() { return (localStorage.getItem("amigas_model") || "").trim(); },
 
+  // Enfriamientos en memoria: evita golpear una llave/modelo que ya devolvió 429 (cuota por minuto).
+  _frio: {},
+  _giro: 0,
+  MODELOS_GROQ_RESPALDO: ["openai/gpt-oss-20b"],
+  _enfriar(id, seg) { this._frio[id] = Date.now() + Math.max(3, Math.min(seg || 20, 90)) * 1000; },
+  _libre(id) { return !(this._frio[id] && this._frio[id] > Date.now()); },
+  saturado() { return Object.keys(this._frio).some((k) => k.indexOf("groq") === 0 && this._frio[k] > Date.now()); },
+
   plan() {
     const keys = this.leerClaves();
     const pref = this.proveedor();
@@ -44,11 +52,20 @@ const AI = {
       if (!prov) return;
       if (p === "groq") {
         const lista = (keys.groqList && keys.groqList.length ? keys.groqList : [keys.groq]).filter(Boolean);
-        lista.forEach((k, i) => plan.push({ provider: "groq", apiKey: k, slot: i, model: this.modelo() }));
+        if (!lista.length) return;
+        const n = lista.length, ini = this._giro++ % n;
+        const modelos = [this.modelo() || prov.modelo].concat(this.MODELOS_GROQ_RESPALDO);
+        modelos.forEach((m, mi) => {
+          for (let j = 0; j < n; j++) {
+            const i = (ini + j) % n;
+            const id = "groq|" + i + "|" + m;
+            if (this._libre(id) && this._libre("groq|*|" + m)) plan.push({ provider: "groq", apiKey: lista[i], slot: i, model: m, id: id, esRespaldo: mi > 0 });
+          }
+        });
         return;
       }
       if (prov.conClave && !keys[p]) return;
-      plan.push({ provider: p, apiKey: keys[p] || "", model: p === pref ? this.modelo() : "" });
+      plan.push({ provider: p, apiKey: keys[p] || "", model: p === pref ? this.modelo() : "", id: p });
     });
     return plan;
   },
@@ -113,6 +130,7 @@ const AI = {
     } else {
       body.max_completion_tokens = 160;
       if (/qwen/i.test(modelo)) body.reasoning_effort = "none";
+      if (/gpt-oss/i.test(modelo)) { body.reasoning_effort = "low"; body.max_completion_tokens = 400; }
     }
     return { url: prov.url, init: { method: "POST", headers, body: JSON.stringify(body) }, nombre: prov.nombre, modelo };
   },
@@ -129,8 +147,14 @@ const AI = {
 
   async una(p, sistema, historial) {
     const req = this.armar(p, sistema, historial);
-    const res = await this._fetch(req.url, req.init, p.provider === "pollinations" ? 45000 : 28000);
-    if (!res.ok) throw this._errorHTTP(req.nombre, res.status, p.provider);
+    const res = await this._fetch(req.url, req.init, p.provider === "pollinations" ? 40000 : 20000);
+    if (!res.ok) {
+      const err = this._errorHTTP(req.nombre, res.status, p.provider);
+      if (res.status === 429) this._enfriar(p.id, parseFloat(res.headers.get("retry-after")) || 20);
+      else if (res.status === 401 || res.status === 403) this._enfriar(p.id, 90);
+      else if (res.status === 404) this._enfriar("groq|*|" + req.modelo, 90);
+      throw err;
+    }
     const j = await res.json();
     const txt = this.extraer(p.provider, j);
     if (!txt) throw new Error(req.nombre + " devolvió una respuesta vacía");
@@ -139,16 +163,18 @@ const AI = {
 
   async chat(sistema, historial) {
     const plan = this.plan();
-    if (!plan.length) throw new Error("No hay proveedor listo. Pon una clave en Ajustes o espera a Pollinations.");
-    let ultimo = null;
+    if (!plan.length) throw new Error("Estoy tomando aire, dame unos segundos y reintenta.");
+    let ultimo = null, intentos = 0;
     for (const p of plan) {
+      if (++intentos > 6) break;
       try {
         return await this.una(p, sistema, historial);
       } catch (e) {
         ultimo = e;
         const msg = String(e && e.message || "");
-        const reintenta = /rechazó|límite|vacía|saturado|ocupado|tiempo|conexión|no encontró/i.test(msg);
+        const reintenta = /rechazó|límite|vacía|saturado|ocupado|tiempo|conexión|no encontró|falló/i.test(msg);
         if (!reintenta && p.provider !== "groq") throw e;
+        if (/conexión/i.test(msg) && typeof navigator !== "undefined" && navigator.onLine === false) break;
       }
     }
     throw ultimo || new Error("Ningún proveedor respondió");
